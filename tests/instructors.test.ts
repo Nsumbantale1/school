@@ -107,6 +107,21 @@ describe("instructor nominal roll", () => {
     );
   });
 
+  it("lists people without a chip grid", () => {
+    const rosterPath = path.join(
+      process.cwd(),
+      "app/(dashboard)/instructors/_components/instructors-roster.tsx",
+    );
+    const source = readFileSync(rosterPath, "utf8");
+    assert.equal(/C\/NO|cno/i.test(source), false);
+    assert.equal(source.includes("rounded-full"), false);
+    assert.equal(source.includes("countBy"), false);
+    assert.match(source, /Rank/);
+    assert.match(source, /Name/);
+    assert.match(source, /Appointment/);
+    assert.match(source, /Unit/);
+  });
+
   it("rejects a duplicate army number and canonicalizes rank", () => {
     const draft = prepareInstructor({
       ...SEED[1],

@@ -1,29 +1,25 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ListFilter } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SearchableSelect } from "@/components/searchable-select";
-import {
-  countBy,
-  fullName,
-  instructorPath,
-  uniqueValues,
-  visibleRecords,
-} from "@/lib/instructors/roster";
-import type { CountField, Instructor } from "@/lib/instructors/types";
-
-const COUNT_GROUPS: { field: CountField; title: string }[] = [
-  { field: "rank", title: "Rank" },
-  { field: "trade", title: "Trade" },
-  { field: "appointment", title: "Appointment" },
-];
+import { fullName, instructorPath, uniqueValues, visibleRecords } from "@/lib/instructors/roster";
+import type { Instructor } from "@/lib/instructors/types";
 
 export function InstructorsRoster({ records }: { records: Instructor[] }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [rank, setRank] = useState("");
@@ -57,24 +53,10 @@ export function InstructorsRoster({ records }: { records: Instructor[] }) {
     [records, query, showArchived, rank, trade, appointment, unit, education],
   );
 
-  const activeCount = records.filter((record) => !record.archived).length;
-  const archivedCount = records.length - activeCount;
-  const pool = showArchived ? records.length : activeCount;
-  const filtering = Boolean(
-    query.trim() || rank || trade || appointment || unit || education || showArchived,
-  );
-
-  function toggleCount(field: CountField, value: string) {
-    const current =
-      field === "rank" ? rank : field === "trade" ? trade : appointment;
-    const next = current === value ? "" : value;
-    if (field === "rank") setRank(next);
-    else if (field === "trade") setTrade(next);
-    else setAppointment(next);
-  }
+  const archivedCount = records.filter((record) => record.archived).length;
+  const activeFilters = [rank, trade, appointment, unit, education].filter(Boolean).length + (showArchived ? 1 : 0);
 
   function clearFilters() {
-    setQuery("");
     setRank("");
     setTrade("");
     setAppointment("");
@@ -84,167 +66,199 @@ export function InstructorsRoster({ records }: { records: Instructor[] }) {
   }
 
   return (
-    <div className="space-y-6">
-      <form role="search" className="space-y-2" onSubmit={(event) => event.preventDefault()}>
-        <Label htmlFor="instructor-search">Search</Label>
-        <Input
-          id="instructor-search"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Name, rank, appointment, trade, unit, or education"
-          className="h-10"
-        />
-      </form>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <FilterSelect
-          id="filter-rank"
-          label="Rank"
-          value={rank}
-          options={options.rank}
-          onChange={setRank}
-        />
-        <FilterSelect
-          id="filter-appointment"
-          label="Appointment"
-          value={appointment}
-          options={options.appointment}
-          onChange={setAppointment}
-        />
-        <FilterSelect
-          id="filter-trade"
-          label="Trade"
-          value={trade}
-          options={options.trade}
-          onChange={setTrade}
-        />
-        <FilterSelect
-          id="filter-unit"
-          label="Unit"
-          value={unit}
-          options={options.unit}
-          onChange={setUnit}
-        />
-        <FilterSelect
-          id="filter-education"
-          label="Education"
-          value={education}
-          options={options.education}
-          onChange={setEducation}
-        />
-      </div>
-
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="secondary" className="h-8 px-3 text-sm">
-          Active {activeCount}
-        </Badge>
-        <Button
-          type="button"
-          variant={showArchived ? "default" : "outline"}
-          aria-pressed={showArchived}
-          onClick={() => setShowArchived((current) => !current)}
+        <form
+          role="search"
+          className="min-w-[16rem] flex-1"
+          onSubmit={(event) => event.preventDefault()}
         >
-          {showArchived ? "Showing archived" : "Show archived"} ({archivedCount})
-        </Button>
-        {filtering ? (
-          <Button type="button" variant="ghost" onClick={clearFilters}>
-            Clear filters
-          </Button>
-        ) : null}
+          <Label htmlFor="instructor-search" className="sr-only">
+            Search instructors
+          </Label>
+          <Input
+            id="instructor-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search name, rank, appointment, trade, unit, or education"
+            className="h-9 max-w-lg"
+          />
+        </form>
+        <FiltersMenu
+          active={activeFilters}
+          options={options}
+          rank={rank}
+          trade={trade}
+          appointment={appointment}
+          unit={unit}
+          education={education}
+          showArchived={showArchived}
+          archivedCount={archivedCount}
+          onRank={setRank}
+          onTrade={setTrade}
+          onAppointment={setAppointment}
+          onUnit={setUnit}
+          onEducation={setEducation}
+          onShowArchived={setShowArchived}
+          onClear={clearFilters}
+        />
+        <p aria-live="polite" className="text-sm text-muted-foreground">
+          {visible.length} {visible.length === 1 ? "person" : "people"}
+        </p>
       </div>
 
-      <section aria-label="Counts" className="grid gap-3 lg:grid-cols-3">
-        {COUNT_GROUPS.map((group) => {
-          const items = countBy(records, group.field);
-          const selected =
-            group.field === "rank"
-              ? rank
-              : group.field === "trade"
-                ? trade
-                : appointment;
-          return (
-            <Card key={group.field} size="sm">
-              <CardHeader>
-                <CardTitle>
-                  {group.title}
-                  <span className="ml-2 font-normal text-muted-foreground">
-                    {items.length}
-                  </span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
-                  {items.map((item) => {
-                    const pressed = selected === item.value;
-                    return (
-                      <button
-                        key={item.value}
-                        type="button"
-                        aria-pressed={pressed}
-                        aria-label={`Filter by ${group.title}: ${item.value} (${item.count})`}
-                        onClick={() => toggleCount(group.field, item.value)}
-                        className={
-                          pressed
-                            ? "max-w-full rounded-full bg-primary px-3 py-1 text-left text-sm text-primary-foreground"
-                            : "max-w-full rounded-full border bg-muted/60 px-3 py-1 text-left text-sm"
-                        }
-                      >
-                        <span className="break-words">{item.value}</span>
-                        <span className="ml-2 tabular-nums opacity-80">{item.count}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </section>
-      <p className="text-xs text-muted-foreground">Counts are for active records.</p>
-
-      <p aria-live="polite" className="text-sm text-muted-foreground">
-        {visible.length === pool
-          ? `${visible.length} shown`
-          : `${visible.length} of ${pool} shown`}
-      </p>
-
-      {visible.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            No instructors match these filters.
-          </CardContent>
-        </Card>
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((person) => (
-            <li key={person.id}>
-              <Link href={instructorPath(person.id)} className="block h-full">
-                <Card className="h-full transition-colors hover:bg-muted/40" size="sm">
-                  <CardHeader>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary">{person.rank || "—"}</Badge>
-                      {person.archived ? (
-                        <Badge variant="outline">Archived</Badge>
-                      ) : null}
-                    </div>
-                    <CardTitle className="text-base">{fullName(person)}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-1">
-                    <p className="break-words">{person.appointment || "—"}</p>
-                    <p className="text-muted-foreground">{person.unit || "—"}</p>
-                  </CardContent>
-                </Card>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Rank</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Appointment</TableHead>
+              <TableHead>Unit</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {visible.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                  No instructors match this search.
+                </TableCell>
+              </TableRow>
+            ) : (
+              visible.map((person) => (
+                <TableRow
+                  key={person.id}
+                  className="cursor-pointer"
+                  onClick={() => router.push(instructorPath(person.id))}
+                >
+                  <TableCell>{person.rank || "—"}</TableCell>
+                  <TableCell className="whitespace-normal font-medium">
+                    {fullName(person)}
+                    {person.archived ? (
+                      <Badge variant="outline" className="ml-2">
+                        Archived
+                      </Badge>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">{person.appointment || "—"}</TableCell>
+                  <TableCell>{person.unit || "—"}</TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }
 
-function FilterSelect({
+function FiltersMenu({
+  active,
+  options,
+  rank,
+  trade,
+  appointment,
+  unit,
+  education,
+  showArchived,
+  archivedCount,
+  onRank,
+  onTrade,
+  onAppointment,
+  onUnit,
+  onEducation,
+  onShowArchived,
+  onClear,
+}: {
+  active: number;
+  options: Record<"rank" | "trade" | "appointment" | "unit" | "education", string[]>;
+  rank: string;
+  trade: string;
+  appointment: string;
+  unit: string;
+  education: string;
+  showArchived: boolean;
+  archivedCount: number;
+  onRank: (value: string) => void;
+  onTrade: (value: string) => void;
+  onAppointment: (value: string) => void;
+  onUnit: (value: string) => void;
+  onEducation: (value: string) => void;
+  onShowArchived: (value: boolean) => void;
+  onClear: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <Button
+        type="button"
+        variant="outline"
+        aria-expanded={open}
+        aria-controls="instructor-filters"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <ListFilter className="mr-2 h-4 w-4" />
+        Filters
+        {active > 0 ? (
+          <Badge variant="secondary" className="ml-2">
+            {active}
+          </Badge>
+        ) : null}
+      </Button>
+      {open ? (
+        <div
+          id="instructor-filters"
+          className="absolute right-0 z-30 mt-2 w-72 rounded-xl border bg-popover p-3 text-popover-foreground shadow-md"
+        >
+          <div className="grid gap-3">
+            <FilterField id="filter-rank" label="Rank" value={rank} options={options.rank} onChange={onRank} />
+            <FilterField
+              id="filter-appointment"
+              label="Appointment"
+              value={appointment}
+              options={options.appointment}
+              onChange={onAppointment}
+            />
+            <FilterField id="filter-trade" label="Trade" value={trade} options={options.trade} onChange={onTrade} />
+            <FilterField id="filter-unit" label="Unit" value={unit} options={options.unit} onChange={onUnit} />
+            <FilterField
+              id="filter-education"
+              label="Education"
+              value={education}
+              options={options.education}
+              onChange={onEducation}
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(event) => onShowArchived(event.target.checked)}
+              />
+              Show archived ({archivedCount})
+            </label>
+            <Button type="button" variant="ghost" size="sm" disabled={active === 0} onClick={onClear}>
+              Clear filters
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function FilterField({
   id,
   label,
   value,
@@ -258,16 +272,23 @@ function FilterSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <SearchableSelect
+    <div className="space-y-1">
+      <Label htmlFor={id} className="text-xs">
+        {label}
+      </Label>
+      <select
         id={id}
-        name={id}
         value={value}
-        onValueChange={onChange}
-        placeholder={`All ${label.toLowerCase()}`}
-        options={options.map((option) => ({ value: option, label: option }))}
-      />
+        onChange={(event) => onChange(event.target.value)}
+        className="border-input bg-background h-8 w-full rounded-lg border px-2 text-sm"
+      >
+        <option value="">All</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
