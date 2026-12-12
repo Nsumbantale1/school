@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  GraduationCap,
   BookOpen,
   Calendar,
   ClipboardList,
@@ -61,6 +62,7 @@ const navGroups: NavGroup[] = [
     items: [
       { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { title: "Students", href: "/students", icon: Users },
+      { title: "Instructors", href: "/instructors", icon: GraduationCap },
     ],
   },
   {

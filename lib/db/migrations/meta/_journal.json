@@ -85,6 +85,13 @@
       "when": 1787344000000,
       "tag": "0011_progress_edit_authorities",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1787345000000,
+      "tag": "0012_instructors",
+      "breakpoints": true
     }
   ]
 }
