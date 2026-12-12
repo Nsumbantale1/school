@@ -67,7 +67,8 @@ const columns: Column<EnrollmentRow>[] = [
     header: "Student",
     cell: (row) => (
       <span className="tracking-wide">
-        {row.rank} {displayName(row.fullName, row.courseCode, row.courseName)}
+        {row.rank}{" "}
+        {displayName(row.fullName, row.courseCode, row.courseName, row.rank)}
       </span>
     ),
     sortable: true,

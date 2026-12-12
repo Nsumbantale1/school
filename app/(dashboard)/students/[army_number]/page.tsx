@@ -154,7 +154,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
 
   const personName = displayName(
     student.fullName,
-    nameOrderForCourses(studentEnrollments)
+    nameOrderForCourses(studentEnrollments, student.rank)
   );
 
   return (

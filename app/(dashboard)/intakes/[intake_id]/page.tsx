@@ -28,7 +28,6 @@ import {
 import { getSessionUser } from "@/lib/auth";
 import {
   canManageEnrollments,
-  canManageResults,
   canManageIntakes,
 } from "@/lib/auth/guards";
 import { BackButton } from "@/components/back-button";
@@ -137,7 +136,7 @@ export default async function IntakeDetailPage({ params }: PageProps) {
   const pdfData = intakeEnrollments.map((e) => ({
     armyNumber: e.armyNumber,
     rank: e.rank,
-    name: displayName(e.fullName, intake.courseCode, intake.courseName),
+    name: displayName(e.fullName, intake.courseCode, intake.courseName, e.rank),
     unit: e.unit ?? "—",
     average: e.averageMarks
       ? `${parseFloat(e.averageMarks).toFixed(1)}%`
@@ -162,8 +161,8 @@ export default async function IntakeDetailPage({ params }: PageProps) {
 
   const canImportMarks =
     !!user &&
-    canManageResults(user.role) &&
-    (user.role === "admin" || user.assignedCourseId === intake.courseId);
+    user.role === "instructor" &&
+    user.assignedCourseId === intake.courseId;
 
   const canAddStudents = !!user && canManageEnrollments(user.role);
   const today = new Date().toISOString().slice(0, 10);
@@ -473,7 +472,8 @@ export default async function IntakeDetailPage({ params }: PageProps) {
                           {displayName(
                             enrollment.fullName,
                             intake.courseCode,
-                            intake.courseName
+                            intake.courseName,
+                            enrollment.rank
                           )}
                         </Link>
                       </td>

@@ -2,6 +2,7 @@ import { db } from "../db";
 import { auditLogs, type NewAuditLog } from "../db/schema";
 import { headers } from "next/headers";
 import type { SessionUser } from "../auth";
+import { notifyOfficialsOfAdminEdit, shouldNotifyOfficials } from "./admin-edit-notice";
 
 export type AuditAction = "create" | "update" | "delete";
 
@@ -39,6 +40,18 @@ export async function logAudit(options: AuditOptions): Promise<void> {
     };
 
     await db.insert(auditLogs).values(auditEntry);
+
+    if (options.user && shouldNotifyOfficials(options)) {
+      await notifyOfficialsOfAdminEdit({
+        actorName: options.user.name,
+        action: options.action,
+        tableName: options.tableName,
+        recordId: options.recordId,
+        values: options.action === "delete" ? options.oldValues : options.newValues,
+      }).catch((error) => {
+        console.warn("Admin edit notice failed:", error);
+      });
+    }
   } catch (error) {
     // Log error but don't throw - audit logging shouldn't break the main operation
     console.error("Failed to log audit:", error);

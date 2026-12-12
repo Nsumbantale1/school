@@ -11,7 +11,11 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { studentPath } from "@/lib/utils";
-import { displayName, nameOrderForCourses } from "@/lib/utils/display-name";
+import {
+  displayName,
+  nameMatchesQuery,
+  nameOrderForCourses,
+} from "@/lib/utils/display-name";
 
 interface PageProps {
   searchParams: Promise<{ q?: string }>;
@@ -45,8 +49,7 @@ export default async function ByStudentReportPage({ searchParams }: PageProps) {
     const lowerQuery = query.toLowerCase();
     const matched = allStudents.filter(
       (s) =>
-        s.armyNumber.toLowerCase().includes(lowerQuery) ||
-        s.fullName.toLowerCase().includes(lowerQuery) ||
+        nameMatchesQuery(s.fullName, query, s.armyNumber) ||
         s.rank.toLowerCase().includes(lowerQuery)
     );
     const armyNumbers = matched.map((student) => student.armyNumber);
@@ -79,7 +82,10 @@ export default async function ByStudentReportPage({ searchParams }: PageProps) {
       ...student,
       fullName: displayName(
         student.fullName,
-        nameOrderForCourses(coursesByStudent.get(student.armyNumber) ?? [])
+        nameOrderForCourses(
+          coursesByStudent.get(student.armyNumber) ?? [],
+          student.rank
+        )
       ),
     }));
   }

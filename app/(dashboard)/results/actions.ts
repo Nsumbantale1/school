@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { results, enrollments, courseIntakes } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { requireAuth, canManageResultsForCourse } from "@/lib/auth/guards";
+import { requireAuth, canEditMarksForCourse } from "@/lib/auth/guards";
 import { calculateGrade } from "@/lib/utils/grades";
 import {
   recalculateEnrollmentMarks,
@@ -23,8 +23,8 @@ export async function createResult(formData: FormData) {
   const user = await requireAuth();
 
   // Check role - admin or instructor
-  if (user.role !== "admin" && user.role !== "instructor") {
-    return { success: false, error: "Unauthorized: insufficient permissions" };
+  if (user.role !== "instructor") {
+    return { success: false, error: "Only the course instructor can enter or change marks." };
   }
 
   const enrollmentId = parseInt(formData.get("enrollmentId") as string);
@@ -42,7 +42,7 @@ export async function createResult(formData: FormData) {
       .where(eq(enrollments.enrollmentId, enrollmentId))
       .limit(1);
 
-    if (!enrollment || !canManageResultsForCourse(user, enrollment.courseId)) {
+    if (!enrollment || !canEditMarksForCourse(user, enrollment.courseId)) {
       return { success: false, error: "You can only manage results for your assigned course." };
     }
   }
@@ -112,8 +112,8 @@ export async function requestResultChange(input: {
   { success: true; requestId: number; requestNumber: string } | { success: false; error: string }
 > {
   const user = await requireAuth();
-  if (user.role !== "admin" && user.role !== "instructor") {
-    return { success: false, error: "Only admins and instructors can ask to change results." };
+  if (user.role !== "instructor") {
+    return { success: false, error: "Only the course instructor can ask to change recorded marks." };
   }
 
   const reason = input.reason?.trim() ?? "";
@@ -134,7 +134,7 @@ export async function requestResultChange(input: {
     .limit(1);
   if (!existing) return { success: false, error: "Result not found." };
 
-  if (!canManageResultsForCourse(user, existing.courseId)) {
+  if (!canEditMarksForCourse(user, existing.courseId)) {
     return { success: false, error: "You can only manage results for your assigned course." };
   }
 

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { Suspense } from "react";
 import { Barlow_Condensed } from "next/font/google";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -44,7 +45,9 @@ export default async function WeeklyPage() {
       >
         <BackButton fallbackHref="/dashboard" />
       </PageHeader>
-      <CoursesFolderGrid data={folders} folderBase="/weekly/course" />
+      <Suspense fallback={null}>
+        <CoursesFolderGrid data={folders} folderBase="/weekly/course" />
+      </Suspense>
     </div>
   );
 }

@@ -65,7 +65,10 @@ function SummaryStat({
 export function ServiceRecordView({ record }: { record: StudentServiceRecord }) {
   const { student, summary, activeBan, indisciplineHistory, enrollments } =
     record;
-  const personName = displayName(student.fullName, nameOrderForCourses(enrollments));
+  const personName = displayName(
+    student.fullName,
+    nameOrderForCourses(enrollments, student.rank)
+  );
 
   return (
     <div className="service-record relative space-y-6">

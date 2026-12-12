@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { Barlow_Condensed } from "next/font/google";
 import { db } from "@/lib/db";
@@ -47,7 +48,7 @@ export default async function CoursesPage() {
     <div className={`space-y-8 ${courseDisplay.variable}`}>
       <PageHeader
         title="Courses"
-        description="Open a course folder to view its intakes"
+        description="Open Officers Courses or Other Ranks Courses, then a course folder"
       >
         <PrintButton title="Courses List — School of Field Artillery" />
         {user && canManageCourses(user.role) && (
@@ -60,7 +61,9 @@ export default async function CoursesPage() {
         )}
       </PageHeader>
 
-      <CoursesFolderGrid data={folders} />
+      <Suspense fallback={null}>
+        <CoursesFolderGrid data={folders} groupByRank />
+      </Suspense>
     </div>
   );
 }

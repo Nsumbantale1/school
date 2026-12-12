@@ -34,7 +34,7 @@ import { getSessionUser } from "@/lib/auth";
 import { EnrollmentStatusForm } from "../_components/enrollment-status-form";
 import { DownloadCertificateButton } from "@/components/download-certificate-button";
 import { isEligibleForCertificate } from "@/lib/utils/certificate-data";
-import { canManageEnrollments, canManageResults } from "@/lib/auth/guards";
+import { canManageEnrollments, canManageResults, canEditMarks } from "@/lib/auth/guards";
 import { parseBccResults } from "@/lib/utils/bcc-report";
 import { FinalCourseReport } from "@/app/(dashboard)/students/[army_number]/_components/final-course-report";
 import { getStudentPhotoPath } from "@/lib/utils/student-photo";
@@ -132,10 +132,10 @@ export default async function EnrollmentDetailPage({
       <PageHeader
         title={
           bccReport
-            ? `Final Course Report — ${enrollment.rankAtEnrollment} ${displayName(enrollment.fullName, enrollment.courseCode, enrollment.courseName)}`
+            ? `Final Course Report — ${enrollment.rankAtEnrollment} ${displayName(enrollment.fullName, enrollment.courseCode, enrollment.courseName, enrollment.rankAtEnrollment)}`
             : `Enrollment #${enrollment.enrollmentId}`
         }
-        description={`${enrollment.rankAtEnrollment} ${displayName(enrollment.fullName, enrollment.courseCode, enrollment.courseName)} — ${enrollment.courseCode}`}
+        description={`${enrollment.rankAtEnrollment} ${displayName(enrollment.fullName, enrollment.courseCode, enrollment.courseName, enrollment.rankAtEnrollment)} — ${enrollment.courseCode}`}
       >
         <PrintButton
           title={`Enrollment #${enrollment.enrollmentId} — ${enrollment.courseCode}`}
@@ -194,7 +194,8 @@ export default async function EnrollmentDetailPage({
                       {displayName(
                         enrollment.fullName,
                         enrollment.courseCode,
-                        enrollment.courseName
+                        enrollment.courseName,
+                        enrollment.rankAtEnrollment
                       )}
                     </span>
                   </Link>
@@ -352,12 +353,14 @@ export default async function EnrollmentDetailPage({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Results ({enrollmentResults.length})</CardTitle>
-          <Button asChild size="sm">
-            <Link href={`/results/new?enrollmentId=${enrollmentId}`}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Result
-            </Link>
-          </Button>
+          {user && canEditMarks(user.role) && (
+            <Button asChild size="sm">
+              <Link href={`/results/new?enrollmentId=${enrollmentId}`}>
+                <Plus className="mr-2 h-4 w-4" />
+                Add Result
+              </Link>
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {enrollmentResults.length === 0 ? (

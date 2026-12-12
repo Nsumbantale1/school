@@ -51,7 +51,7 @@ export default async function EditEnrollmentPage({
     <div className="space-y-6">
       <PageHeader
         title="Edit Enrollment"
-        description={`${enrollment.rankAtEnrollment} ${displayName(enrollment.fullName, enrollment.courseCode, enrollment.courseName)} — ${enrollment.courseCode} (${enrollment.intakeNumber})`}
+        description={`${enrollment.rankAtEnrollment} ${displayName(enrollment.fullName, enrollment.courseCode, enrollment.courseName, enrollment.rankAtEnrollment)} — ${enrollment.courseCode} (${enrollment.intakeNumber})`}
       >
         <BackButton fallbackHref={`/enrollments/${enrollmentId}`} />
       </PageHeader>

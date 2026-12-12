@@ -13,8 +13,8 @@ import { eq, and, asc, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import {
   requireAuth,
-  canManageResults,
-  canManageResultsForCourse,
+  canEditMarks,
+  canEditMarksForCourse,
 } from "@/lib/auth/guards";
 import { calculateGrade } from "@/lib/utils/grades";
 import { recalculatePositions } from "@/lib/utils/positions";
@@ -89,8 +89,8 @@ function isArmyHeader(h: string) {
 
 async function assertCanImportIntake(intakeId: number) {
   const user = await requireAuth();
-  if (!canManageResults(user.role)) {
-    return { ok: false as const, error: "Unauthorized: insufficient permissions", user };
+  if (!canEditMarks(user.role)) {
+    return { ok: false as const, error: "Only the course instructor can import marks.", user };
   }
 
   const [intake] = await db
@@ -110,7 +110,7 @@ async function assertCanImportIntake(intakeId: number) {
     return { ok: false as const, error: "Intake not found.", user };
   }
 
-  if (!canManageResultsForCourse(user, intake.courseId)) {
+  if (!canEditMarksForCourse(user, intake.courseId)) {
     return {
       ok: false as const,
       error: "You can only import results for your assigned course.",
@@ -572,7 +572,12 @@ export async function getImportTemplateData(intakeId: number) {
 
   const namedRoster = roster.map((student) => ({
     ...student,
-    fullName: displayName(student.fullName, intake.courseCode, intake.courseName),
+    fullName: displayName(
+      student.fullName,
+      intake.courseCode,
+      intake.courseName,
+      student.rank
+    ),
   }));
 
   return {
@@ -588,14 +593,13 @@ export async function getImportTemplateData(intakeId: number) {
 
 /** Import an official SOFA workbook (one file, many student report sheets). */
 export async function importOfficialSofaWorkbook(formData: FormData) {
-  // Admin-only: workbook import can create/overwrite students across courses.
-  const user = await requireAuth();
-  if (user.role !== "admin") {
-    return {
-      success: false as const,
-      error: "Unauthorized: only administrators can import official SOFA workbooks.",
-    };
-  }
+  await requireAuth();
+  void formData;
+  return {
+    success: false as const,
+    error: "Results and marks are entered by the course instructor, not by admin.",
+  };
+}
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {

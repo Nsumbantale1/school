@@ -10,7 +10,7 @@ import { eq, desc, or, asc } from "drizzle-orm";
 import { PageHeader } from "@/components/page-header";
 import { BackButton } from "@/components/back-button";
 import { ResultForm } from "../_components/result-form";
-import { requireAuth, canManageResults } from "@/lib/auth/guards";
+import { requireAuth, canEditMarks } from "@/lib/auth/guards";
 import { redirect } from "next/navigation";
 
 interface PageProps {
@@ -20,7 +20,7 @@ interface PageProps {
 export default async function NewResultPage({ searchParams }: PageProps) {
   const user = await requireAuth();
 
-  if (!canManageResults(user.role)) {
+  if (!canEditMarks(user.role)) {
     redirect("/results");
   }
 

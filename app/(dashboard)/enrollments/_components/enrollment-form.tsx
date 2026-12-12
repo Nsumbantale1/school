@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/searchable-select";
 import { AlertCircle, CheckCircle } from "lucide-react";
 import { createEnrollment } from "../actions";
-import { displayName } from "@/lib/utils/display-name";
+import { displayName, studentSearchBlob } from "@/lib/utils/display-name";
 import { BackButton } from "@/components/back-button";
 
 interface Student {
@@ -117,12 +117,17 @@ export function EnrollmentForm({
             const name = displayName(
               s.fullName,
               intake?.courseCode,
-              intake?.courseName
+              intake?.courseName,
+              s.rank
             );
             return {
               value: s.armyNumber,
               label: `${s.rank} ${name} (${s.armyNumber})`,
-              searchText: `${s.rank} ${s.fullName} ${name} ${s.armyNumber}`,
+              searchText: studentSearchBlob(
+                s.fullName,
+                s.armyNumber,
+                `${s.rank} ${name}`
+              ),
             };
           })}
         />

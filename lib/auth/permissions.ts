@@ -30,9 +30,18 @@ export function canManageEnrollments(role: UserRole): boolean {
   return role === "admin";
 }
 
-/** Results: admin + instructor can manage */
+/** Results screens: admin can open them, instructor can enter marks. */
 export function canManageResults(role: UserRole): boolean {
   return role === "admin" || role === "instructor";
+}
+
+/** Recorded marks and results are entered by the course instructor only. */
+export function canEditMarks(role: UserRole): boolean {
+  return role === "instructor";
+}
+
+export function canEditMarksForCourse(user: SessionUser, courseId: number): boolean {
+  return user.role === "instructor" && user.assignedCourseId === courseId;
 }
 
 /** Users: admin only */

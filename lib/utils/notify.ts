@@ -209,6 +209,25 @@ export async function countUnreadNotifications(userId: number) {
   return rows.length;
 }
 
+export async function listUnreadByKind(userId: number, kind: string, limit = 5) {
+  return db
+    .select({
+      id: appNotifications.id,
+      title: appNotifications.title,
+      body: appNotifications.body,
+    })
+    .from(appNotifications)
+    .where(
+      and(
+        eq(appNotifications.userId, userId),
+        eq(appNotifications.isRead, false),
+        eq(appNotifications.kind, kind)
+      )
+    )
+    .orderBy(desc(appNotifications.createdAt))
+    .limit(limit);
+}
+
 export async function markNotificationRead(notificationId: number, userId: number) {
   await db
     .update(appNotifications)

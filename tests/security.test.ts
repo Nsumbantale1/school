@@ -13,7 +13,7 @@ import {
   clearLoginFailures,
   __resetLoginRateLimitForTests,
 } from "../lib/utils/login-rate-limit";
-import { canManageResultsForCourse } from "../lib/auth/permissions";
+import { canManageResultsForCourse, canEditMarks, canEditMarksForCourse } from "../lib/auth/permissions";
 import type { SessionUser } from "../lib/auth/types";
 
 describe("path jail / Zip Slip guards", () => {
@@ -87,6 +87,13 @@ describe("instructor course authorization", () => {
 
   it("admin can manage any course", () => {
     assert.equal(canManageResultsForCourse(admin, 99), true);
+  });
+
+  it("admin cannot enter marks", () => {
+    assert.equal(canEditMarks(admin.role), false);
+    assert.equal(canEditMarksForCourse(admin, 99), false);
+    assert.equal(canEditMarks(instructor.role), true);
+    assert.equal(canEditMarksForCourse(instructor, 5), true);
   });
 
   it("instructor only assigned course", () => {

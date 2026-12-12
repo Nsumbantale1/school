@@ -116,7 +116,7 @@ export async function downloadServiceRecordPdf(
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
   doc.text(
-    `${record.student.rank} ${displayName(record.student.fullName, nameOrderForCourses(record.enrollments))}`,
+    `${record.student.rank} ${displayName(record.student.fullName, nameOrderForCourses(record.enrollments, record.student.rank))}`,
     margin,
     y
   );

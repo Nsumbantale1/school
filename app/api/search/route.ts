@@ -4,7 +4,11 @@ import { students, courses, courseIntakes, enrollments } from "@/lib/db/schema";
 import { ilike, or, eq, and, sql, inArray } from "drizzle-orm";
 import { getSessionUser } from "@/lib/auth";
 import { studentPath } from "@/lib/utils";
-import { displayName, nameOrderForCourses } from "@/lib/utils/display-name";
+import {
+  displayName,
+  nameMatchesQuery,
+  nameOrderForCourses,
+} from "@/lib/utils/display-name";
 
 interface SearchResult {
   type: "student" | "course" | "intake";
@@ -26,13 +30,28 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ results: [] });
   }
 
-  const searchPattern = `%${query}%`;
-  const prefixPattern = `${query}%`;
+  const safeQuery = query.replace(/[%_]/g, "").trim();
+  const searchPattern = `%${safeQuery}%`;
+  const prefixPattern = `${safeQuery}%`;
+  const compact = safeQuery.replace(/\s+/g, "");
+  const longTokens = safeQuery
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token.length >= 3);
   const results: SearchResult[] = [];
 
   try {
-    // Search by name, army number, or current rank
-    const matchingStudents = await db
+    // Search the stored name, the short form shown in lists (EM PETER),
+    // the army number with or without spaces, and rank.
+    const nameClauses = [
+      ilike(students.armyNumber, searchPattern),
+      sql`replace(${students.armyNumber}, ' ', '') ilike ${`%${compact}%`}`,
+      ilike(students.fullName, searchPattern),
+      ilike(students.rank, searchPattern),
+      ...longTokens.map((token) => ilike(students.fullName, `%${token}%`)),
+    ];
+
+    const candidateStudents = await db
       .select({
         armyNumber: students.armyNumber,
         fullName: students.fullName,
@@ -40,16 +59,7 @@ export async function GET(request: NextRequest) {
         unit: students.unit,
       })
       .from(students)
-      .where(
-        and(
-          eq(students.isActive, true),
-          or(
-            ilike(students.armyNumber, searchPattern),
-            ilike(students.fullName, searchPattern),
-            ilike(students.rank, searchPattern)
-          )
-        )
-      )
+      .where(and(eq(students.isActive, true), or(...nameClauses)))
       .orderBy(
         sql`case
           when ${students.fullName} ilike ${prefixPattern} then 0
@@ -58,7 +68,24 @@ export async function GET(request: NextRequest) {
         end`,
         students.fullName
       )
-      .limit(5);
+      .limit(400);
+
+    const lowered = safeQuery.toLowerCase();
+    const matchingStudents = candidateStudents
+      .filter(
+        (student) =>
+          nameMatchesQuery(student.fullName, safeQuery, student.armyNumber) ||
+          student.rank.toLowerCase().includes(lowered)
+      )
+      .sort((a, b) => {
+        const shortHit = (name: string) =>
+          displayName(name, "initials-first").toLowerCase().includes(lowered) ||
+          displayName(name, "surname-first").toLowerCase().includes(lowered);
+        const rank = Number(shortHit(b.fullName)) - Number(shortHit(a.fullName));
+        if (rank !== 0) return rank;
+        return a.fullName.localeCompare(b.fullName);
+      })
+      .slice(0, 8);
 
     const armyNumbers = matchingStudents.map((student) => student.armyNumber);
     const courseRows =
@@ -99,7 +126,10 @@ export async function GET(request: NextRequest) {
         id: student.armyNumber,
         title: displayName(
           student.fullName,
-          nameOrderForCourses(coursesByStudent.get(student.armyNumber) ?? [])
+          nameOrderForCourses(
+            coursesByStudent.get(student.armyNumber) ?? [],
+            student.rank
+          )
         ),
         subtitle: details.join(" · "),
         url: studentPath(student.armyNumber),

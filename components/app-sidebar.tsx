@@ -16,6 +16,7 @@ import {
   ArrowLeftRight,
   UserCog,
   History,
+  Bell,
   FileText,
   HardDrive,
   CalendarDays,
@@ -102,6 +103,12 @@ const navGroups: NavGroup[] = [
     items: [
       { title: "Users", href: "/users", icon: UserCog, roles: VIEW_ALL },
       { title: "Activity Logs", href: "/audit-logs", icon: History, roles: VIEW_ALL },
+      {
+        title: "Admin edits",
+        href: "/admin-edits",
+        icon: Bell,
+        roles: ["chief_instructor", "commandant"],
+      },
       { title: "Documents", href: "/documents", icon: FileText, roles: VIEW_ALL },
       {
         title: "Cert. Signatures",
@@ -146,11 +153,11 @@ export function AppSidebar({ user }: AppSidebarProps) {
           <span className="bg-regimental-ribbon absolute inset-x-0 bottom-0 h-[3px]" />
           <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-sm">
             <Image
-              src="/school-of-artillery.png"
-              alt="School of Artillery crest"
+              src="/land-forces-command.png"
+              alt="Land Forces Command"
               width={40}
-              height={31}
-              className="h-auto w-full"
+              height={40}
+              className="h-auto w-full object-contain"
             />
           </div>
           <div className="min-w-0 leading-tight">

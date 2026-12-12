@@ -151,7 +151,8 @@ export default async function ByCourseReportPage({ searchParams }: PageProps) {
     fullName: displayName(
       r.fullName,
       selectedIntake?.courseCode,
-      selectedIntake?.courseName
+      selectedIntake?.courseName,
+      r.rank
     ),
     averageMarks: r.averageMarks
       ? parseFloat(r.averageMarks).toFixed(1)
@@ -317,7 +318,8 @@ export default async function ByCourseReportPage({ searchParams }: PageProps) {
                             {displayName(
                               row.fullName,
                               selectedIntake?.courseCode,
-                              selectedIntake?.courseName
+                              selectedIntake?.courseName,
+                              row.rank
                             )}
                           </Link>
                         </td>

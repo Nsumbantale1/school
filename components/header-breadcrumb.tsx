@@ -27,6 +27,7 @@ const LABELS: Record<string, string> = {
   signatures: "Signatures",
   backup: "Backup",
   notifications: "Notifications",
+  "admin-edits": "Admin edits",
   new: "New",
   edit: "Edit",
 };

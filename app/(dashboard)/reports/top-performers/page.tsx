@@ -79,7 +79,7 @@ export default async function TopPerformersPage({ searchParams }: PageProps) {
 
   const exportData = topPerformers.map((r) => ({
     ...r,
-    fullName: displayName(r.fullName, r.courseCode, r.courseName),
+    fullName: displayName(r.fullName, r.courseCode, r.courseName, r.rank),
     averageMarks: r.averageMarks
       ? parseFloat(r.averageMarks).toFixed(1)
       : "N/A",
@@ -203,7 +203,7 @@ export default async function TopPerformersPage({ searchParams }: PageProps) {
                           className="hover:underline font-medium"
                         >
                           {row.rank}{" "}
-                          {displayName(row.fullName, row.courseCode, row.courseName)}
+                          {displayName(row.fullName, row.courseCode, row.courseName, row.rank)}
                         </Link>
                       </td>
                       <td className="py-3 px-2 font-mono text-sm">

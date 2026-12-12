@@ -181,7 +181,12 @@ export async function buildIntakeWorkbook(input: IntakeExcelInput): Promise<{
       index + 1,
       student.armyNumber,
       student.rank,
-      displayName(student.fullName, input.courseCode, input.courseName),
+      displayName(
+        student.fullName,
+        input.courseCode,
+        input.courseName,
+        student.rank
+      ),
       student.unit ?? "",
       ...subjectValues,
       total,

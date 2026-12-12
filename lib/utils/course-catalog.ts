@@ -36,6 +36,27 @@ export const FAMILY_LABELS: Record<CourseFamily, string> = {
 };
 
 /**
+ * Courses shown inside the Officers Courses folder on /courses.
+ * Every other course goes under Other Ranks Courses.
+ * OBATIC is the same course as OBATC.
+ */
+export const OFFICER_COURSE_LABELS = [
+  "FAOAC",
+  "ROGC",
+  "BCC",
+  "RSOC",
+  "ROPOC",
+  "OBATC",
+  "OBGC",
+] as const;
+
+const OFFICER_COURSE_LABEL_SET = new Set<string>(OFFICER_COURSE_LABELS);
+
+export function isOfficerCourseLabel(label: string): boolean {
+  return OFFICER_COURSE_LABEL_SET.has(label.trim().toUpperCase());
+}
+
+/**
  * Exact DB code → display. Unknown codes fall back to heuristics below.
  */
 const EXACT: Record<string, CourseDisplayMeta> = {
@@ -56,6 +77,7 @@ const EXACT: Record<string, CourseDisplayMeta> = {
   "ASVY-L2": { label: "ASVY-L2", family: "observation", order: 6 },
   "ASVY-L3": { label: "ASVY-L3", family: "observation", order: 7 },
   OBATC: { label: "OBATC", family: "observation", order: 4 },
+  OBATIC: { label: "OBATC", family: "observation", order: 4 },
   MGCC: { label: "MGCC", family: "other", order: 1 },
   MGC: { label: "MGC", family: "other", order: 2 },
   "ARTY-L1": { label: "ARTYMAN-L1", family: "artilleryman", order: 1 },
@@ -130,7 +152,8 @@ export function getCourseDisplayMeta(
   if (/\bOBGC\b/.test(blob)) return { label: "OBGC", family: "observation", order: 1 };
   if (/\bROPOC\b/.test(blob)) return { label: "ROPOC", family: "observation", order: 2 };
   if (/\bRSOC\b/.test(blob)) return { label: "RSOC", family: "observation", order: 3 };
-  if (/\bOBATC\b/.test(blob)) return { label: "OBATC", family: "observation", order: 4 };
+  if (/\bOBATC\b|\bOBATIC\b/.test(blob))
+    return { label: "OBATC", family: "observation", order: 4 };
   if (/\bMGCC\b/.test(blob)) return { label: "MGCC", family: "other", order: 1 };
 
   return { label: code, family: "other", order: 50 };

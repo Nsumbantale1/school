@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { courseIntakes, courses, enrollments, progressTests, students } from "@/lib/db/schema";
-import { requireAuth, canManageResultsForCourse } from "@/lib/auth/guards";
+import { requireAuth, canEditMarksForCourse } from "@/lib/auth/guards";
 import { ensureProgressTestsTable } from "@/lib/db/ensure-progress-tests";
 import type { ProgressKind } from "@/lib/utils/progress-chart";
 import { armyMatchKey, parseProgressGrid } from "@/lib/utils/progress-excel";
@@ -19,8 +19,8 @@ export async function saveProgressMark(input: {
   marks: string;
 }) {
   const user = await requireAuth();
-  if (user.role !== "admin" && user.role !== "instructor") {
-    return { success: false, error: "You cannot enter these marks." };
+  if (user.role !== "instructor") {
+    return { success: false, error: "Only the course instructor can enter these marks." };
   }
   if (input.kind !== "week" && input.kind !== "month") {
     return { success: false, error: "Unknown test type." };
@@ -48,7 +48,7 @@ export async function saveProgressMark(input: {
   }
   if (
     user.role === "instructor" &&
-    !canManageResultsForCourse(user, enrollment.courseId)
+    !canEditMarksForCourse(user, enrollment.courseId)
   ) {
     return { success: false, error: "You can only enter marks for your course." };
   }
@@ -138,8 +138,8 @@ export async function saveProgressMark(input: {
 
 export async function importProgressWorkbook(intakeId: number, formData: FormData) {
   const user = await requireAuth();
-  if (user.role !== "admin" && user.role !== "instructor") {
-    return { success: false as const, error: "You cannot enter these marks." };
+  if (user.role !== "instructor") {
+    return { success: false as const, error: "Only the course instructor can enter these marks." };
   }
 
   const [intake] = await db
@@ -153,7 +153,7 @@ export async function importProgressWorkbook(intakeId: number, formData: FormDat
     .where(eq(courseIntakes.intakeId, intakeId))
     .limit(1);
   if (!intake) return { success: false as const, error: "Intake not found." };
-  if (user.role === "instructor" && !canManageResultsForCourse(user, intake.courseId)) {
+  if (!canEditMarksForCourse(user, intake.courseId)) {
     return { success: false as const, error: "You can only enter marks for your course." };
   }
 
@@ -225,8 +225,7 @@ export async function importProgressWorkbook(intakeId: number, formData: FormDat
     ])
   );
   const mayRevise =
-    user.role === "admin" ||
-    (user.role === "instructor" && !!(await openProgressAuthority(intakeId, user.userId)));
+    user.role === "instructor" && !!(await openProgressAuthority(intakeId, user.userId));
 
   const values: {
     enrollmentId: number;

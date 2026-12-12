@@ -43,6 +43,7 @@ import {
   trainingMonths,
   trainingWeekStatus,
 } from "@/lib/utils/training-week";
+import { listRecentAdminEdits, adminEditLabel } from "@/lib/utils/admin-edit-notice";
 
 export default async function DashboardPage() {
   const user = await getSessionUser();
@@ -167,6 +168,10 @@ export default async function DashboardPage() {
     .sort((a, b) => a.title.localeCompare(b.title))
     .slice(0, 6);
 
+  const watchesAdminEdits =
+    user?.role === "chief_instructor" || user?.role === "commandant";
+  const adminEdits = watchesAdminEdits ? await listRecentAdminEdits(6) : [];
+
   const totalStudents = studentCount[0]?.count ?? 0;
   const totalCourses = activeCourses[0]?.count ?? 0;
   const enrollCount = activeEnrollments[0]?.count ?? 0;
@@ -194,7 +199,7 @@ export default async function DashboardPage() {
           { label: "New Enrollment", href: "/enrollments/new", icon: ClipboardList },
         ]
       : []),
-    ...(user?.role === "admin" || user?.role === "instructor"
+    ...(user?.role === "instructor"
       ? [{ label: "Enter Results", href: "/results/new", icon: PenLine }]
       : []),
     { label: "Weekly & Monthly Test", href: "/weekly", icon: CalendarDays },
@@ -260,6 +265,54 @@ export default async function DashboardPage() {
         <StatCard title="Intakes This Year" value={intakeCount} description={`Opened in ${currentYear}`} icon={Calendar} tone="blue" />
         <StatCard title="Active Enrollments" value={enrollCount} description="Currently enrolled" icon={ClipboardList} tone="maroon" />
       </div>
+
+      {watchesAdminEdits && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between border-b">
+            <div>
+              <CardTitle className="font-semibold">Admin edits</CardTitle>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Changes made by admin. Results and marks are not included.
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm" className="text-primary">
+              <Link href="/admin-edits">
+                Open the list <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="px-2">
+            {adminEdits.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                No admin edits yet.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {adminEdits.map((row) => (
+                  <li key={row.logId} className="flex items-center justify-between gap-3 px-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {row.userName || "Admin"}{" "}
+                        {row.action === "create" ? "added" : row.action === "delete" ? "removed" : "edited"}{" "}
+                        a {adminEditLabel(row.tableName)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {row.recordId} ·{" "}
+                        {new Date(row.createdAt).toLocaleString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between border-b">
@@ -343,7 +396,7 @@ export default async function DashboardPage() {
                       <Avatar name={e.fullName} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">
-                          {e.rank} {displayName(e.fullName, e.courseCode)}
+                          {e.rank} {displayName(e.fullName, e.courseCode, null, e.rank)}
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
                           {e.courseCode} · Intake {e.intakeNumber}
@@ -400,7 +453,7 @@ export default async function DashboardPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">
-                          {p.rank} {displayName(p.fullName, p.courseCode)}
+                          {p.rank} {displayName(p.fullName, p.courseCode, null, p.rank)}
                         </p>
                         <p className="truncate text-xs text-muted-foreground">{p.courseCode}</p>
                       </div>

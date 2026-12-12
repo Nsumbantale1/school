@@ -94,6 +94,7 @@ export default async function WeeklyCoursePage({
       {canCoordinate && (
         <CoordinatorDesk
           courseId={courseId}
+          allowMarks={user?.role === "instructor"}
           intakes={intakeRows.map((intake) => ({
             intakeId: intake.intakeId,
             label: formatIntakeLabel({

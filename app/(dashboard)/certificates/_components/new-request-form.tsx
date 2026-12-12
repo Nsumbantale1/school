@@ -225,7 +225,8 @@ export function NewCertificateRequestForm({
                         {displayName(
                           s.fullName,
                           intakes.find((item) => item.value === intakeId)?.courseCode,
-                          intakes.find((item) => item.value === intakeId)?.courseName
+                          intakes.find((item) => item.value === intakeId)?.courseName,
+                          s.rank
                         )}
                       </td>
                       <td className="px-3 py-2">{s.grade ?? "—"}</td>

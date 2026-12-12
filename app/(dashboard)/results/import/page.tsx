@@ -6,7 +6,7 @@ import { courseIntakes, courses } from "@/lib/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { PageHeader } from "@/components/page-header";
 import { BackButton } from "@/components/back-button";
-import { requireAuth, canManageResults } from "@/lib/auth/guards";
+import { requireAuth, canEditMarks } from "@/lib/auth/guards";
 import { ImportResultsForm } from "./_components/import-form";
 
 interface PageProps {
@@ -15,7 +15,7 @@ interface PageProps {
 
 export default async function ImportResultsPage({ searchParams }: PageProps) {
   const user = await requireAuth();
-  if (!canManageResults(user.role)) {
+  if (!canEditMarks(user.role)) {
     redirect("/results");
   }
 

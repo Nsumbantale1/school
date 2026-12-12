@@ -157,7 +157,7 @@ export default async function CertificateRequestDetailPage({
           items={items.map((i) => ({
             enrollmentId: i.enrollmentId,
             studentArmyNumber: i.studentArmyNumber,
-            fullName: displayName(i.fullName, request.courseCode, request.courseName),
+            fullName: displayName(i.fullName, request.courseCode, request.courseName, i.rank),
             status: i.status,
           }))}
         />
@@ -202,7 +202,7 @@ export default async function CertificateRequestDetailPage({
                     </td>
                     <td className="py-2 pr-3">
                       {i.rank}{" "}
-                      {displayName(i.fullName, request.courseCode, request.courseName)}
+                      {displayName(i.fullName, request.courseCode, request.courseName, i.rank)}
                     </td>
                     <td className="py-2 pr-3">{i.grade ?? "—"}</td>
                     <td className="py-2 capitalize">{i.status}</td>

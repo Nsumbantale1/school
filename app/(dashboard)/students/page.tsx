@@ -94,7 +94,10 @@ export default async function StudentsPage() {
     ...s,
     photoPath: photoMap.get(s.armyNumber) ?? null,
     enrollments: enrollmentsByStudent.get(s.armyNumber) ?? [],
-    nameOrder: nameOrderForCourses(coursesByStudent.get(s.armyNumber) ?? []),
+    nameOrder: nameOrderForCourses(
+      coursesByStudent.get(s.armyNumber) ?? [],
+      s.rank
+    ),
   }));
   const courseList = Array.from(courseMap.values()).sort((a, b) =>
     a.courseName.localeCompare(b.courseName),

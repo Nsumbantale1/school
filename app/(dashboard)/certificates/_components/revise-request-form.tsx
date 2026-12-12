@@ -108,7 +108,7 @@ export function ReviseRequestForm({
             />
             <span className="font-mono text-xs">{s.armyNumber}</span>
             <span>
-              {s.rank} {displayName(s.fullName, courseCode, courseName)}
+              {s.rank} {displayName(s.fullName, courseCode, courseName, s.rank)}
             </span>
             <span className="ml-auto text-xs">{s.grade ?? ""}</span>
           </label>

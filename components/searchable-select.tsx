@@ -60,9 +60,16 @@ export function SearchableSelect({
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
-    return options.filter((o) =>
-      (o.searchText ?? o.label).toLowerCase().includes(q),
-    );
+    const compactQ = q.replace(/\s+/g, "");
+    return options.filter((o) => {
+      const blob = `${o.label} ${o.searchText ?? ""}`
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+      return (
+        blob.includes(q) ||
+        (compactQ.length >= 2 && blob.replace(/\s+/g, "").includes(compactQ))
+      );
+    });
   }, [options, query]);
 
   React.useEffect(() => {

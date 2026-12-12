@@ -24,6 +24,8 @@ const OFFICER_CODES = new Set([
   "BCC",
   "ROPOC",
   "RSOC",
+  "OBATC",
+  "OBATIC",
 ]);
 
 export function isOfficerCourse(
@@ -41,7 +43,34 @@ export function isOfficerCourse(
   if (/\bRSOC\b/.test(blob)) return true;
   if (/\bBCC\b/.test(blob)) return true;
   if (/\bROGC\b|\bROG\b|RO0G|ROOG/.test(blob)) return true;
+  if (/\bOBATC\b|\bOBATIC\b/.test(blob)) return true;
   return false;
+}
+
+/** Commissioned ranks. These names are always written initials then surname. */
+export function isOfficerRank(rank?: string | null): boolean {
+  const compact = (rank ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\./g, "")
+    .replace(/\s+/g, "");
+  return (
+    compact === "2LT" ||
+    compact === "LT" ||
+    compact === "CAPT" ||
+    compact === "CAPTAIN" ||
+    compact === "A/CAPT" ||
+    compact === "MAJ" ||
+    compact === "MAJOR" ||
+    compact === "LTCOL" ||
+    compact === "COL" ||
+    compact === "COLONEL" ||
+    compact === "BRIG" ||
+    compact === "BRIGADIER" ||
+    compact === "MAJGEN" ||
+    compact === "LTGEN" ||
+    compact === "GEN"
+  );
 }
 
 export function nameOrderForCourse(
@@ -54,10 +83,15 @@ export function nameOrderForCourse(
     : "surname-first";
 }
 
-/** Initials-first only when every known course is an officer course. */
+/**
+ * Officers are always initials-then-surname.
+ * Otherwise, initials-first only when every known course is an officer course.
+ */
 export function nameOrderForCourses(
-  courses: Array<{ courseCode?: string | null; courseName?: string | null }>
+  courses: Array<{ courseCode?: string | null; courseName?: string | null }>,
+  rank?: string | null
 ): NameOrder {
+  if (isOfficerRank(rank)) return "initials-first";
   if (courses.length === 0) return "initials-first";
   return courses.every((course) =>
     isOfficerCourse(course.courseCode, course.courseName)
@@ -135,7 +169,8 @@ function resolveOrder(
 export function displayName(
   name: string | null | undefined,
   courseOrOrder?: string | NameOrder | null,
-  courseName?: string | null
+  courseName?: string | null,
+  rank?: string | null
 ): string {
   if (name == null || String(name).trim() === "") return "—";
 
@@ -144,8 +179,65 @@ export function displayName(
   if (!initials) return surname;
   if (!surname) return initials;
 
-  const order = resolveOrder(courseOrOrder, courseName);
+  const order = isOfficerRank(rank)
+    ? "initials-first"
+    : resolveOrder(courseOrOrder, courseName);
   return order === "surname-first"
     ? `${surname} ${initials}`
     : `${initials} ${surname}`;
+}
+
+function compactArmy(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, "");
+}
+
+/** Full name, both short forms, and the army number with spaces removed. */
+export function studentSearchBlob(
+  fullName: string,
+  armyNumber?: string | null,
+  extra?: string | null
+): string {
+  return [
+    fullName,
+    displayName(fullName, "initials-first"),
+    displayName(fullName, "surname-first"),
+    armyNumber ?? "",
+    compactArmy(armyNumber ?? ""),
+    extra ?? "",
+  ].join(" ");
+}
+
+/**
+ * Match a search box against the stored name and the short form shown in
+ * lists ("ERICK MELEKI PETER" is shown as "EM PETER").
+ */
+export function nameMatchesQuery(
+  fullName: string,
+  query: string,
+  armyNumber?: string | null
+): boolean {
+  const q = query.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return false;
+
+  if (armyNumber) {
+    const army = armyNumber.toLowerCase();
+    if (army.includes(q) || compactArmy(army).includes(compactArmy(q))) {
+      return true;
+    }
+  }
+
+  const forms = [
+    fullName.toLowerCase().replace(/\s+/g, " "),
+    displayName(fullName, "initials-first").toLowerCase(),
+    displayName(fullName, "surname-first").toLowerCase(),
+  ];
+  if (forms.some((form) => form.includes(q))) return true;
+
+  const tokens = q.split(" ").filter(Boolean);
+  return forms.some((form) => {
+    const words = form.split(" ").filter(Boolean);
+    return tokens.every((token) =>
+      words.some((word) => word === token || word.startsWith(token))
+    );
+  });
 }

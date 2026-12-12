@@ -29,7 +29,7 @@ export default async function StudentServiceRecordPage({ params }: PageProps) {
 
   const personName = displayName(
     record.student.fullName,
-    nameOrderForCourses(record.enrollments)
+    nameOrderForCourses(record.enrollments, record.student.rank)
   );
   const printTitle = `STR — ${record.student.rank} ${personName} (${record.student.armyNumber})`;
 

@@ -26,6 +26,7 @@ interface StudentRow {
   isActive: boolean;
   enrollments: { courseId: number; intakeId: number }[];
   nameOrder?: NameOrder;
+  searchText?: string;
 }
 
 interface CourseOption {
@@ -74,7 +75,7 @@ const columns: Column<StudentRow>[] = [
     header: "Full Name",
     cell: (row) => (
       <span className="tracking-wide">
-        {displayName(row.fullName, row.nameOrder)}
+        {displayName(row.fullName, row.nameOrder, null, row.rank)}
       </span>
     ),
     sortable: true,
@@ -162,6 +163,21 @@ export function StudentsTable({
         return true;
       }),
     [data, gender, rank, unit, courseId, intakeId],
+  );
+
+  const searchable = React.useMemo(
+    () =>
+      filtered.map((row) => ({
+        ...row,
+        searchText: [
+          row.fullName,
+          displayName(row.fullName, "initials-first"),
+          displayName(row.fullName, "surname-first"),
+          row.armyNumber,
+          row.armyNumber.replace(/\s+/g, ""),
+        ].join(" "),
+      })),
+    [filtered],
   );
 
   const hasFilter =
@@ -264,9 +280,9 @@ export function StudentsTable({
 
       <DataTable
         columns={columns}
-        data={filtered}
+        data={searchable}
         searchKey="fullName"
-        searchKeys={["fullName", "armyNumber", "unit", "rank"]}
+        searchKeys={["searchText", "fullName", "armyNumber", "unit", "rank"]}
         searchPlaceholder="Search name, army number, rank, or unit (e.g. SOFA)..."
         getRowKey={(row) => row.armyNumber}
         onRowClick={(row) => router.push(studentPath(row.armyNumber))}

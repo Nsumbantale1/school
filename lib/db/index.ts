@@ -11,26 +11,106 @@ dns.setDefaultResultOrder("ipv4first");
 // network's TCP connect time, making every Neon IP fail with ETIMEDOUT.
 net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
+const DNS_CACHE_TTL_MS = 60_000;
+const dnsCache = new Map<string, { address: string; expires: number }>();
+
+/** IPv4-only lookup with retries and a short cache so brief DNS blips don't 500 the app. */
+function lookupIpv4(
+  hostname: string,
+  _options: dns.LookupOneOptions,
+  callback: (
+    err: NodeJS.ErrnoException | null,
+    address: string,
+    family: number
+  ) => void
+) {
+  void (async () => {
+    const cached = dnsCache.get(hostname);
+    if (cached && cached.expires > Date.now()) {
+      callback(null, cached.address, 4);
+      return;
+    }
+
+    let lastErr: NodeJS.ErrnoException | null = null;
+    for (let i = 1; i <= 4; i++) {
+      try {
+        const { address } = await dns.promises.lookup(hostname, { family: 4 });
+        dnsCache.set(hostname, {
+          address,
+          expires: Date.now() + DNS_CACHE_TTL_MS,
+        });
+        callback(null, address, 4);
+        return;
+      } catch (error) {
+        lastErr = error as NodeJS.ErrnoException;
+        if (i < 4) {
+          await new Promise((r) => setTimeout(r, 250 * i));
+        }
+      }
+    }
+
+    if (cached?.address) {
+      callback(null, cached.address, 4);
+      return;
+    }
+
+    callback(lastErr, "", 4);
+  })();
+}
+
+function warmNeonDns() {
+  const url = process.env.DATABASE_URL;
+  if (!url) return;
+  try {
+    const hostname = new URL(url).hostname;
+    const region = hostname.match(/\.([a-z0-9-]+)\.aws\.neon\.tech$/i)?.[1];
+    const hosts = region
+      ? [hostname, `api.${region}.aws.neon.tech`]
+      : [hostname];
+    for (const host of hosts) {
+      void dns.promises
+        .lookup(host, { family: 4 })
+        .then(({ address }) => {
+          dnsCache.set(host, {
+            address,
+            expires: Date.now() + DNS_CACHE_TTL_MS,
+          });
+        })
+        .catch(() => {});
+    }
+  } catch {
+    // Invalid DATABASE_URL is reported when neon() is constructed.
+  }
+}
+
+warmNeonDns();
+
 // A fresh TLS connection to Neon costs 1–6 s on this network, and Node's
 // fetch drops idle sockets after 4 s. Keeping them longer helps, but this
 // network silently kills idle TCP connections after roughly 20–30 s, and a
 // request sent on such a socket hangs until a timeout fires. So: reuse for
 // 10 s only, probe with TCP keep-alive, and fail fast so the retry reconnects.
-const globalForDb = globalThis as unknown as { neonAgentV2?: Agent };
+const globalForDb = globalThis as unknown as { neonAgentV3?: Agent };
 
 function createNeonAgent() {
   return new Agent({
     keepAliveTimeout: 10_000,
     keepAliveMaxTimeout: 10_000,
     connections: 16,
-    connect: { timeout: 15_000, keepAlive: true, keepAliveInitialDelay: 5_000 },
+    connect: {
+      timeout: 15_000,
+      keepAlive: true,
+      keepAliveInitialDelay: 5_000,
+      family: 4,
+      lookup: lookupIpv4,
+    },
     headersTimeout: 12_000,
     bodyTimeout: 20_000,
   });
 }
 
-let neonAgent = globalForDb.neonAgentV2 ?? createNeonAgent();
-globalForDb.neonAgentV2 = neonAgent;
+let neonAgent = globalForDb.neonAgentV3 ?? createNeonAgent();
+globalForDb.neonAgentV3 = neonAgent;
 let lastAgentReplace = 0;
 
 /** Drop a pool of dead keep-alive sockets so the next attempt dials fresh. */
@@ -40,7 +120,7 @@ function replaceNeonAgent() {
   lastAgentReplace = now;
   const previous = neonAgent;
   neonAgent = createNeonAgent();
-  globalForDb.neonAgentV2 = neonAgent;
+  globalForDb.neonAgentV3 = neonAgent;
   void previous.destroy().catch(() => {});
 }
 

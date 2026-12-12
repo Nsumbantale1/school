@@ -1,10 +1,13 @@
 import Image from "next/image";
 import { ShieldCheck } from "lucide-react";
+import { CrestHeader } from "@/components/page-crests";
 import { LoginForm } from "./_components/login-form";
 
 export default function LoginPage() {
   return (
-    <div className="grid min-h-screen overflow-x-hidden lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    <div className="flex min-h-screen flex-col overflow-x-hidden">
+      <CrestHeader />
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <aside className="relative hidden overflow-hidden lg:block">
         <Image
           src="/campus.jpg"
@@ -17,16 +20,6 @@ export default function LoginPage() {
         <div className="bg-command-grid absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
         <div className="relative flex h-full flex-col justify-between p-12 text-white">
           <div className="flex items-center gap-3">
-            <div className="flex size-14 items-center justify-center rounded-xl bg-white p-1.5 shadow-lg">
-              <Image
-                src="/school-of-artillery.png"
-                alt="School of Artillery crest"
-                width={56}
-                height={44}
-                className="h-auto w-full"
-                priority
-              />
-            </div>
             <div className="leading-tight">
               <p className="font-[family-name:var(--font-display)] text-lg font-semibold">
                 School of Field Artillery
@@ -62,16 +55,6 @@ export default function LoginPage() {
       <main className="relative flex items-center justify-center bg-background p-6 sm:p-10">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex flex-col items-center text-center lg:items-start lg:text-left">
-            <div className="mb-5 flex size-16 items-center justify-center rounded-2xl bg-card p-2 shadow-md ring-1 ring-foreground/5 lg:hidden">
-              <Image
-                src="/school-of-artillery.png"
-                alt="School of Artillery crest"
-                width={64}
-                height={50}
-                className="h-auto w-full"
-                priority
-              />
-            </div>
             <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
               Sign in with your account to continue.
@@ -86,6 +69,7 @@ export default function LoginPage() {
           </div>
         </div>
       </main>
+      </div>
     </div>
   );
 }

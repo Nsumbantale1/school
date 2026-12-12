@@ -50,7 +50,7 @@ const baseColumns: Column<ResultRow>[] = [
     header: "Student",
     cell: (row) => (
       <span className="tracking-wide">
-        {row.rank} {displayName(row.fullName, row.courseCode)}
+        {row.rank} {displayName(row.fullName, row.courseCode, null, row.rank)}
       </span>
     ),
     sortable: true,

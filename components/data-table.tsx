@@ -10,6 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import { studentSearchBlob } from "@/lib/utils/display-name";
 
 export interface Column<T> {
   key: string;
@@ -30,12 +31,27 @@ interface DataTableProps<T> {
 }
 
 function rowMatchesSearch<T>(row: T, keys: string[], query: string): boolean {
-  const lower = query.toLowerCase();
-  return keys.some((key) =>
-    String((row as Record<string, unknown>)[key] ?? "")
-      .toLowerCase()
-      .includes(lower),
-  );
+  const record = row as Record<string, unknown>;
+  const q = query.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return true;
+
+  const parts = keys.map((key) => String(record[key] ?? ""));
+  const fullName = typeof record.fullName === "string" ? record.fullName : "";
+  const army =
+    typeof record.armyNumber === "string"
+      ? record.armyNumber
+      : typeof record.studentArmyNumber === "string"
+        ? record.studentArmyNumber
+        : "";
+
+  if (fullName) {
+    parts.push(studentSearchBlob(fullName, army));
+  }
+
+  const blob = parts.join(" ").toLowerCase().replace(/\s+/g, " ");
+  if (blob.includes(q)) return true;
+  const compactQ = q.replace(/\s+/g, "");
+  return compactQ.length >= 2 && blob.replace(/\s+/g, "").includes(compactQ);
 }
 
 export function DataTable<T>({

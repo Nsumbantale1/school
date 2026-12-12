@@ -28,6 +28,12 @@
 /backups/
 SOFA-BACKUPS/
 
+# local chrome/pdf scratch (never commit)
+/tmp/
+
+# accidental nested install
+/components/node_modules/
+
 # official Excel imports (student results)
 /data/imports/
 /data/*.json

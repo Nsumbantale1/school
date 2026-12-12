@@ -15,7 +15,6 @@ import { getSessionUser } from "@/lib/auth";
 import {
   canManageEnrollments,
   canManageCourses,
-  canManageResults,
   canCoordinateCourse,
 } from "@/lib/auth/guards";
 import { getCourseDisplayMeta } from "@/lib/utils/course-catalog";
@@ -44,9 +43,7 @@ export default async function CourseDetailPage({
   const canEnroll = !!user && canManageEnrollments(user.role);
   const canEdit = !!user && canManageCourses(user.role);
   const canImport =
-    !!user &&
-    canManageResults(user.role) &&
-    (user.role === "admin" || user.assignedCourseId === courseId);
+    !!user && user.role === "instructor" && user.assignedCourseId === courseId;
   const canCoordinate = !!user && canCoordinateCourse(user, courseId);
 
   const [course, intakes] = await Promise.all([
@@ -184,6 +181,7 @@ export default async function CourseDetailPage({
       {canCoordinate && (
         <CoordinatorDesk
           courseId={courseId}
+          allowMarks={user?.role === "instructor"}
           intakes={runningIntakes.map((intake) => ({
             intakeId: intake.intakeId,
             label: formatIntakeLabel({

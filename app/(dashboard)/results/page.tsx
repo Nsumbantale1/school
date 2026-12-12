@@ -17,7 +17,7 @@ import { ResultsTable, type ResultRow } from "./_components/results-table";
 import { PrintButton } from "@/components/print-button";
 import { ClipboardCheck, Plus, Upload } from "lucide-react";
 import { getSessionUser } from "@/lib/auth";
-import { canManageResults, canManageResultsForCourse } from "@/lib/auth/guards";
+import { canEditMarks, canEditMarksForCourse } from "@/lib/auth/guards";
 import { openChangesForResults } from "@/lib/utils/result-changes";
 
 export default async function ResultsPage() {
@@ -54,7 +54,7 @@ export default async function ResultsPage() {
     ]);
     data = rows.map(({ courseId, ...row }) => ({
       ...row,
-      canRequestChange: !!user && canManageResultsForCourse(user, courseId),
+      canRequestChange: !!user && canEditMarksForCourse(user, courseId),
       pendingChange: openChanges.get(row.resultId) ?? null,
     }));
   } catch (error) {
@@ -73,7 +73,7 @@ export default async function ResultsPage() {
             </Link>
           </Button>
         )}
-        {user && canManageResults(user.role) && (
+        {user && canEditMarks(user.role) && (
           <>
             <Button variant="outline" asChild>
               <Link href="/results/import">

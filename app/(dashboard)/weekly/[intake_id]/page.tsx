@@ -120,7 +120,12 @@ export default async function WeeklyIntakePage({
 
   const namedRoster = roster.map((student) => ({
     ...student,
-    fullName: displayName(student.fullName, intake.courseCode, intake.courseName),
+    fullName: displayName(
+      student.fullName,
+      intake.courseCode,
+      intake.courseName,
+      student.rank
+    ),
   }));
   namedRoster.sort((a, b) => {
     const byRank = rankSeniority(b.rank) - rankSeniority(a.rank);
@@ -154,7 +159,7 @@ export default async function WeeklyIntakePage({
     user?.role === "instructor"
       ? await pendingProgressAuthority(intake.intakeId, user.userId)
       : null;
-  const canRevise = user?.role === "admin" || !!grant || !hasMarks;
+  const canRevise = user?.role === "instructor" && (!!grant || !hasMarks);
   const authorityMode = grant ? "granted" : waiting ? "pending" : "ask";
 
   if (hasMarks) {
