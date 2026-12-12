@@ -7,7 +7,6 @@ import { ChevronRight } from "lucide-react";
 const LABELS: Record<string, string> = {
   dashboard: "Dashboard",
   students: "Students",
-  instructors: "Instructors",
   courses: "Courses",
   "course-notices": "Course Notices",
   weekly: "Weekly & Monthly Test",

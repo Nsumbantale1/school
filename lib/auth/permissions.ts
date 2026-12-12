@@ -15,11 +15,6 @@ export function canManageStudents(role: UserRole): boolean {
   return role === "admin";
 }
 
-/** Instructors roster: admin only can add, edit, or archive. */
-export function canManageInstructors(role: UserRole): boolean {
-  return role === "admin";
-}
-
 /** Courses: admin only */
 export function canManageCourses(role: UserRole): boolean {
   return role === "admin";
