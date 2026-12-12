@@ -24,7 +24,7 @@
     "backup": "npx tsx scripts/backup.ts",
     "restore": "npx tsx scripts/restore.ts",
     "change-password": "npx tsx scripts/change-password.ts",
-    "test:security": "npx tsx --test tests/security.test.ts tests/session.test.ts"
+    "test:security": "npx tsx --test tests/security.test.ts tests/session.test.ts tests/instructor-management.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.2.0",

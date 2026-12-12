@@ -15,6 +15,11 @@ export function canManageStudents(role: UserRole): boolean {
   return role === "admin";
 }
 
+/** Instructor records: admin maintains them. Other signed-in roles can read. */
+export function canManageInstructors(role: UserRole): boolean {
+  return role === "admin";
+}
+
 /** Courses: admin only */
 export function canManageCourses(role: UserRole): boolean {
   return role === "admin";
