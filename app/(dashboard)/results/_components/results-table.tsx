@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Clock, Pencil, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { RequestResultChangeDialog } from "./request-result-change-dialog";
 
 export interface ResultRow {
@@ -105,14 +106,20 @@ const baseColumns: Column<ResultRow>[] = [
   },
 ];
 
-function subjectPercent(row: ResultRow): number {
-  const max = parseFloat(row.maxMarks);
-  if (!Number.isFinite(max) || max <= 0) return 0;
-  const got = parseFloat(row.marksObtained);
-  return Number.isFinite(got) ? (got / max) * 100 : 0;
-}
-
-export function ResultsTable({ data }: { data: ResultRow[] }) {
+export function ResultsTable({
+  data,
+  courses,
+  units,
+  grades,
+  filters,
+}: {
+  data: ResultRow[];
+  courses: string[];
+  units: string[];
+  grades: string[];
+  filters: { q: string; course: string; unit: string; grade: string; below: string; all: string };
+}) {
+  const router = useRouter();
   const [changeTarget, setChangeTarget] = React.useState<ResultRow | null>(null);
   const showChangeColumn = React.useMemo(
     () => data.some((row) => row.canRequestChange || row.pendingChange),
@@ -148,52 +155,32 @@ export function ResultsTable({ data }: { data: ResultRow[] }) {
       },
     ];
   }, [showChangeColumn]);
-  const [course, setCourse] = React.useState(ALL);
-  const [unit, setUnit] = React.useState(ALL);
-  const [grade, setGrade] = React.useState(ALL);
-  const [customBelow, setCustomBelow] = React.useState("");
+  const course = filters.course || ALL;
+  const unit = filters.unit || ALL;
+  const grade = filters.grade || ALL;
+  const customBelow = filters.below;
 
-  const courses = React.useMemo(
-    () =>
-      Array.from(new Set(data.map((d) => d.courseCode).filter(Boolean))).sort(),
-    [data],
-  );
-  const units = React.useMemo(
-    () =>
-      Array.from(
-        new Set(data.map((d) => d.unit).filter((u): u is string => !!u)),
-      ).sort(),
-    [data],
-  );
-  const grades = React.useMemo(
-    () =>
-      Array.from(new Set(data.map((d) => d.grade).filter((g): g is string => !!g))).sort(),
-    [data],
-  );
-
-  const filtered = React.useMemo(() => {
-    const below = customBelow.trim() !== "" ? parseFloat(customBelow) : null;
-    return data.filter((row) => {
-      if (course !== ALL && row.courseCode !== course) return false;
-      if (unit !== ALL && row.unit !== unit) return false;
-      if (grade !== ALL && row.grade !== grade) return false;
-      if (below != null && Number.isFinite(below)) {
-        if (subjectPercent(row) >= below) return false;
-      }
-      return true;
-    });
-  }, [data, course, unit, grade, customBelow]);
+  function go(patch: Record<string, string>) {
+    const next = new URLSearchParams();
+    const merged = { ...filters, ...patch, page: "1" };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value && value !== ALL) next.set(key, value);
+    }
+    const query = next.toString();
+    router.push(query ? `/results?${query}` : "/results");
+  }
 
   const hasFilter =
     course !== ALL ||
     unit !== ALL ||
     grade !== ALL ||
-    customBelow.trim() !== "";
+    customBelow.trim() !== "" ||
+    filters.q !== "";
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
-        <Select value={course} onValueChange={setCourse}>
+        <Select value={course} onValueChange={(value) => go({ course: value })}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="Course" />
           </SelectTrigger>
@@ -207,7 +194,7 @@ export function ResultsTable({ data }: { data: ResultRow[] }) {
           </SelectContent>
         </Select>
 
-        <Select value={unit} onValueChange={setUnit}>
+        <Select value={unit} onValueChange={(value) => go({ unit: value })}>
           <SelectTrigger className="w-[200px]">
             <SelectValue placeholder="Unit" />
           </SelectTrigger>
@@ -221,7 +208,7 @@ export function ResultsTable({ data }: { data: ResultRow[] }) {
           </SelectContent>
         </Select>
 
-        <Select value={grade} onValueChange={setGrade}>
+        <Select value={grade} onValueChange={(value) => go({ grade: value })}>
           <SelectTrigger className="w-[130px]">
             <SelectValue placeholder="Grade" />
           </SelectTrigger>
@@ -246,8 +233,9 @@ export function ResultsTable({ data }: { data: ResultRow[] }) {
             max={100}
             step={1}
             placeholder="e.g. 59"
-            value={customBelow}
-            onChange={(e) => setCustomBelow(e.target.value)}
+            defaultValue={customBelow}
+            name="below"
+            form="result-filters"
             className="w-[110px]"
           />
         </div>
@@ -256,12 +244,7 @@ export function ResultsTable({ data }: { data: ResultRow[] }) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setCourse(ALL);
-              setUnit(ALL);
-              setGrade(ALL);
-              setCustomBelow("");
-            }}
+            onClick={() => router.push("/results")}
           >
             <X className="mr-1 h-3 w-3" />
             Clear
@@ -269,19 +252,31 @@ export function ResultsTable({ data }: { data: ResultRow[] }) {
         )}
       </div>
 
+      <form
+        id="result-filters"
+        className="flex max-w-lg gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          go({
+            q: String(form.get("q") ?? ""),
+            below: String(form.get("below") ?? ""),
+          });
+        }}
+      >
+        <input
+          name="q"
+          defaultValue={filters.q}
+          placeholder="Search name, army number, unit, course, or subject..."
+          className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+        />
+        <Button type="submit" size="sm">Search</Button>
+      </form>
+
       <DataTable
         columns={columns}
-        data={filtered}
-        searchKeys={[
-          "fullName",
-          "studentArmyNumber",
-          "rank",
-          "unit",
-          "courseCode",
-          "intakeNumber",
-          "subjectName",
-        ]}
-        searchPlaceholder="Search name, army number, unit, course, or subject..."
+        data={data}
+        hideSearch
         getRowKey={(row) => row.resultId}
       />
 

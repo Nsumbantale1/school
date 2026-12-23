@@ -121,74 +121,49 @@ const columns: Column<EnrollmentRow>[] = [
   },
 ];
 
-function averageOf(row: EnrollmentRow): number | null {
-  if (row.averageMarks == null || row.averageMarks === "") return null;
-  const n = parseFloat(row.averageMarks);
-  return Number.isFinite(n) ? n : null;
-}
-
-export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
+export function EnrollmentsTable({
+  data,
+  courses,
+  units,
+  grades,
+  statuses,
+  filters,
+}: {
+  data: EnrollmentRow[];
+  courses: string[];
+  units: string[];
+  grades: string[];
+  statuses: string[];
+  filters: {
+    q: string;
+    course: string;
+    unit: string;
+    grade: string;
+    status: string;
+    score: string;
+    below: string;
+    above: string;
+    all: string;
+  };
+}) {
   const router = useRouter();
-  const [course, setCourse] = React.useState(ALL);
-  const [unit, setUnit] = React.useState(ALL);
-  const [grade, setGrade] = React.useState(ALL);
-  const [status, setStatus] = React.useState(ALL);
-  const [scorePreset, setScorePreset] = React.useState(ALL);
-  const [customBelow, setCustomBelow] = React.useState("");
-  const [customAbove, setCustomAbove] = React.useState("");
+  const course = filters.course || ALL;
+  const unit = filters.unit || ALL;
+  const grade = filters.grade || ALL;
+  const status = filters.status || ALL;
+  const scorePreset = filters.score || ALL;
+  const customBelow = filters.below;
+  const customAbove = filters.above;
 
-  const courses = React.useMemo(
-    () =>
-      Array.from(new Set(data.map((d) => d.courseCode).filter(Boolean))).sort(),
-    [data],
-  );
-  const units = React.useMemo(
-    () =>
-      Array.from(
-        new Set(data.map((d) => d.unit).filter((u): u is string => !!u)),
-      ).sort(),
-    [data],
-  );
-  const grades = React.useMemo(
-    () =>
-      Array.from(new Set(data.map((d) => d.grade).filter((g): g is string => !!g))).sort(),
-    [data],
-  );
-  const statuses = React.useMemo(
-    () => Array.from(new Set(data.map((d) => d.status).filter(Boolean))).sort(),
-    [data],
-  );
-
-  const filtered = React.useMemo(() => {
-    const below = customBelow.trim() !== "" ? parseFloat(customBelow) : null;
-    const above = customAbove.trim() !== "" ? parseFloat(customAbove) : null;
-    const preset = SCORE_PRESETS.find((p) => p.value === scorePreset);
-
-    return data.filter((row) => {
-      if (course !== ALL && row.courseCode !== course) return false;
-      if (unit !== ALL && row.unit !== unit) return false;
-      if (grade !== ALL && row.grade !== grade) return false;
-      if (status !== ALL && row.status !== status) return false;
-
-      const avg = averageOf(row);
-      if (preset && preset.value !== ALL) {
-        if (avg == null) return false;
-        if (preset.min != null && avg < preset.min) return false;
-        if (preset.max != null) {
-          if (preset.exclusiveMax ? avg >= preset.max : avg > preset.max) {
-            return false;
-          }
-        }
-      }
-      if (below != null && Number.isFinite(below)) {
-        if (avg == null || avg >= below) return false;
-      }
-      if (above != null && Number.isFinite(above)) {
-        if (avg == null || avg < above) return false;
-      }
-      return true;
-    });
-  }, [data, course, unit, grade, status, scorePreset, customBelow, customAbove]);
+  function go(patch: Record<string, string>) {
+    const next = new URLSearchParams();
+    const merged = { ...filters, ...patch, page: "1" };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value && value !== ALL) next.set(key, value);
+    }
+    const query = next.toString();
+    router.push(query ? `/enrollments?${query}` : "/enrollments");
+  }
 
   const hasFilter =
     course !== ALL ||
@@ -197,12 +172,13 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
     status !== ALL ||
     scorePreset !== ALL ||
     customBelow.trim() !== "" ||
-    customAbove.trim() !== "";
+    customAbove.trim() !== "" ||
+    filters.q !== "";
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
-        <Select value={course} onValueChange={setCourse}>
+        <Select value={course} onValueChange={(value) => go({ course: value })}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="Course" />
           </SelectTrigger>
@@ -216,7 +192,7 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
           </SelectContent>
         </Select>
 
-        <Select value={unit} onValueChange={setUnit}>
+        <Select value={unit} onValueChange={(value) => go({ unit: value })}>
           <SelectTrigger className="w-[200px]">
             <SelectValue placeholder="Unit" />
           </SelectTrigger>
@@ -230,7 +206,7 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
           </SelectContent>
         </Select>
 
-        <Select value={grade} onValueChange={setGrade}>
+        <Select value={grade} onValueChange={(value) => go({ grade: value })}>
           <SelectTrigger className="w-[130px]">
             <SelectValue placeholder="Grade" />
           </SelectTrigger>
@@ -244,7 +220,7 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
           </SelectContent>
         </Select>
 
-        <Select value={status} onValueChange={setStatus}>
+        <Select value={status} onValueChange={(value) => go({ status: value })}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
@@ -258,7 +234,7 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
           </SelectContent>
         </Select>
 
-        <Select value={scorePreset} onValueChange={setScorePreset}>
+        <Select value={scorePreset} onValueChange={(value) => go({ score: value })}>
           <SelectTrigger className="w-[180px]">
             <SelectValue placeholder="Score" />
           </SelectTrigger>
@@ -282,8 +258,9 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
             max={100}
             step={1}
             placeholder="e.g. 59"
-            value={customBelow}
-            onChange={(e) => setCustomBelow(e.target.value)}
+            defaultValue={customBelow}
+            name="below"
+            form="enrollment-filters"
             className="w-[110px]"
           />
         </div>
@@ -299,8 +276,9 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
             max={100}
             step={1}
             placeholder="e.g. 60"
-            value={customAbove}
-            onChange={(e) => setCustomAbove(e.target.value)}
+            defaultValue={customAbove}
+            name="above"
+            form="enrollment-filters"
             className="w-[110px]"
           />
         </div>
@@ -310,15 +288,7 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
             variant="ghost"
             size="sm"
             className="mb-0.5"
-            onClick={() => {
-              setCourse(ALL);
-              setUnit(ALL);
-              setGrade(ALL);
-              setStatus(ALL);
-              setScorePreset(ALL);
-              setCustomBelow("");
-              setCustomAbove("");
-            }}
+            onClick={() => router.push("/enrollments")}
           >
             <X className="mr-1 h-3 w-3" />
             Clear
@@ -326,19 +296,32 @@ export function EnrollmentsTable({ data }: { data: EnrollmentRow[] }) {
         )}
       </div>
 
+      <form
+        id="enrollment-filters"
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          go({
+            q: String(form.get("q") ?? ""),
+            below: String(form.get("below") ?? ""),
+            above: String(form.get("above") ?? ""),
+          });
+        }}
+      >
+        <input
+          name="q"
+          defaultValue={filters.q}
+          placeholder="Search name, army number, unit, or course..."
+          className="border-input bg-background h-9 min-w-64 flex-1 rounded-md border px-3 text-sm"
+        />
+        <Button type="submit" size="sm">Search</Button>
+      </form>
+
       <DataTable
         columns={columns}
-        data={filtered}
-        searchKeys={[
-          "fullName",
-          "studentArmyNumber",
-          "rank",
-          "unit",
-          "courseCode",
-          "courseName",
-          "intakeNumber",
-        ]}
-        searchPlaceholder="Search name, army number, unit, or course..."
+        data={data}
+        hideSearch
         getRowKey={(row) => row.enrollmentId}
         onRowClick={(row) => router.push(`/enrollments/${row.enrollmentId}`)}
       />

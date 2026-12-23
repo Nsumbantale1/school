@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  GraduationCap,
   BookOpen,
   Calendar,
   ClipboardList,
@@ -61,6 +62,7 @@ const navGroups: NavGroup[] = [
     items: [
       { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { title: "Students", href: "/students", icon: Users },
+      { title: "Instructors", href: "/instructors", icon: GraduationCap },
     ],
   },
   {
@@ -191,7 +193,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
                     const isActive =
                       pathname === item.href ||
                       (item.href !== "/dashboard" &&
-                        pathname.startsWith(item.href) &&
+                        pathname.startsWith(`${item.href}/`) &&
                         !(
                           item.href === "/analytics" &&
                           pathname.startsWith("/analytics/comparative")

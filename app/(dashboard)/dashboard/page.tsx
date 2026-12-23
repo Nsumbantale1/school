@@ -57,6 +57,7 @@ export default async function DashboardPage() {
     recentEnrollments,
     topPerformers,
     weeklyIntakes,
+    adminEdits,
   ] = await Promise.all([
     db
       .select({ count: count() })
@@ -136,6 +137,9 @@ export default async function DashboardPage() {
           gte(courseIntakes.year, currentYear - 1)
         )
       ),
+    user?.role === "chief_instructor" || user?.role === "commandant"
+      ? listRecentAdminEdits(6)
+      : Promise.resolve([]),
   ]);
 
   const thisWeek = weeklyIntakes
@@ -170,7 +174,6 @@ export default async function DashboardPage() {
 
   const watchesAdminEdits =
     user?.role === "chief_instructor" || user?.role === "commandant";
-  const adminEdits = watchesAdminEdits ? await listRecentAdminEdits(6) : [];
 
   const totalStudents = studentCount[0]?.count ?? 0;
   const totalCourses = activeCourses[0]?.count ?? 0;

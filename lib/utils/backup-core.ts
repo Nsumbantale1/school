@@ -85,7 +85,7 @@ async function readPublicAssets(root: string): Promise<Record<string, Buffer>> {
   const entries = await readdir(publicDir);
 
   for (const file of entries) {
-    if (file === "signatures" || file === "student-photos") continue;
+    if (file === "signatures" || file === "student-photos" || file === "instructor-photos") continue;
     const src = path.join(publicDir, file);
     const info = await stat(src);
     if (info.isFile()) {
@@ -139,6 +139,11 @@ export async function createBackupBundle(root: string): Promise<BackupBundle> {
     "student-photos",
     "files/student-photos"
   );
+  const instructorPhotoFiles = await readPublicSubdir(
+    root,
+    "instructor-photos",
+    "files/instructor-photos"
+  );
   const noticeFiles = await readStorageSubdir(
     root,
     "course-notices",
@@ -148,6 +153,7 @@ export async function createBackupBundle(root: string): Promise<BackupBundle> {
   const fileBuffers = {
     ...sigFiles,
     ...photoFiles,
+    ...instructorPhotoFiles,
     ...noticeFiles,
     ...publicFiles,
   };

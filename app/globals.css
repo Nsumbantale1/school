@@ -453,6 +453,13 @@
     font-size: 11px;
   }
 
+  .service-record td,
+  .service-record th {
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
   /* Remove shadows and borders for cleaner print */
   .border {
     border-color: #ccc !important;

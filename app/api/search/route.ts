@@ -4,6 +4,7 @@ import { students, courses, courseIntakes, enrollments } from "@/lib/db/schema";
 import { ilike, or, eq, and, sql, inArray } from "drizzle-orm";
 import { getSessionUser } from "@/lib/auth";
 import { studentPath } from "@/lib/utils";
+import { searchSchoolPeople } from "@/lib/instructor-management/store";
 import {
   displayName,
   nameMatchesQuery,
@@ -11,7 +12,7 @@ import {
 } from "@/lib/utils/display-name";
 
 interface SearchResult {
-  type: "student" | "course" | "intake";
+  type: "student" | "course" | "intake" | "instructor" | "personnel";
   id: string;
   title: string;
   subtitle?: string;
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
       ...longTokens.map((token) => ilike(students.fullName, `%${token}%`)),
     ];
 
-    const candidateStudents = await db
+    const candidateStudentsPromise = db
       .select({
         armyNumber: students.armyNumber,
         fullName: students.fullName,
@@ -69,6 +70,77 @@ export async function GET(request: NextRequest) {
         students.fullName
       )
       .limit(400);
+
+    const matchingCoursesPromise = db
+      .select({
+        courseId: courses.courseId,
+        courseCode: courses.courseCode,
+        courseName: courses.courseName,
+        durationWeeks: courses.durationWeeks,
+      })
+      .from(courses)
+      .where(
+        and(
+          eq(courses.isActive, true),
+          or(
+            ilike(courses.courseCode, searchPattern),
+            ilike(courses.courseName, searchPattern)
+          )
+        )
+      )
+      .limit(3);
+
+    const matchingIntakesPromise = db
+      .select({
+        intakeId: courseIntakes.intakeId,
+        intakeNumber: courseIntakes.intakeNumber,
+        year: courseIntakes.year,
+        courseCode: courses.courseCode,
+        courseName: courses.courseName,
+      })
+      .from(courseIntakes)
+      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
+      .where(
+        and(
+          eq(courseIntakes.isActive, true),
+          or(
+            ilike(courseIntakes.intakeNumber, searchPattern),
+            ilike(courses.courseCode, searchPattern)
+          )
+        )
+      )
+      .limit(3);
+
+    const [candidateStudents, matchingCourses, matchingIntakes, schoolPeople] = await Promise.all([
+      candidateStudentsPromise,
+      matchingCoursesPromise,
+      matchingIntakesPromise,
+      searchSchoolPeople(safeQuery),
+    ]);
+
+    const personnelArmy = new Set(
+      [...schoolPeople.instructors, ...schoolPeople.others].map((row) =>
+        row.armyNumber.replace(/\s+/g, "").toUpperCase(),
+      ),
+    );
+    for (const row of schoolPeople.instructors.slice(0, 6)) {
+      results.push({
+        type: "instructor",
+        id: String(row.id),
+        title: `${row.rank} ${row.name}`,
+        subtitle: `Instructor · ${row.armyNumber} · ${row.appointment || "No appointment"}`,
+        url: `/instructors/${row.id}`,
+      });
+    }
+    for (const row of schoolPeople.others.slice(0, 6)) {
+      results.push({
+        type: "personnel",
+        id: String(row.id),
+        title: `${row.rank} ${row.name}`,
+        subtitle: `Others · ${row.armyNumber} · ${row.appointment || "No appointment"}`,
+        url: `/instructors/others/${row.id}`,
+      });
+    }
 
     const lowered = safeQuery.toLowerCase();
     const matchingStudents = candidateStudents
@@ -115,6 +187,7 @@ export async function GET(request: NextRequest) {
     }
 
     for (const student of matchingStudents) {
+      if (personnelArmy.has(student.armyNumber.replace(/\s+/g, "").toUpperCase())) continue;
       const details = [
         `Current: ${student.rank}`,
         student.armyNumber,
@@ -136,25 +209,6 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const matchingCourses = await db
-      .select({
-        courseId: courses.courseId,
-        courseCode: courses.courseCode,
-        courseName: courses.courseName,
-        durationWeeks: courses.durationWeeks,
-      })
-      .from(courses)
-      .where(
-        and(
-          eq(courses.isActive, true),
-          or(
-            ilike(courses.courseCode, searchPattern),
-            ilike(courses.courseName, searchPattern)
-          )
-        )
-      )
-      .limit(3);
-
     for (const course of matchingCourses) {
       results.push({
         type: "course",
@@ -164,27 +218,6 @@ export async function GET(request: NextRequest) {
         url: `/courses/${course.courseId}`,
       });
     }
-
-    const matchingIntakes = await db
-      .select({
-        intakeId: courseIntakes.intakeId,
-        intakeNumber: courseIntakes.intakeNumber,
-        year: courseIntakes.year,
-        courseCode: courses.courseCode,
-        courseName: courses.courseName,
-      })
-      .from(courseIntakes)
-      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
-      .where(
-        and(
-          eq(courseIntakes.isActive, true),
-          or(
-            ilike(courseIntakes.intakeNumber, searchPattern),
-            ilike(courses.courseCode, searchPattern)
-          )
-        )
-      )
-      .limit(3);
 
     for (const intake of matchingIntakes) {
       results.push({

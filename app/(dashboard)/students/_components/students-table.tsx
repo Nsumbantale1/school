@@ -24,9 +24,7 @@ interface StudentRow {
   phone: string | null;
   photoPath?: string | null;
   isActive: boolean;
-  enrollments: { courseId: number; intakeId: number }[];
   nameOrder?: NameOrder;
-  searchText?: string;
 }
 
 interface CourseOption {
@@ -101,17 +99,41 @@ export function StudentsTable({
   data,
   courses,
   intakes,
+  ranks,
+  units,
+  filters,
 }: {
   data: StudentRow[];
   courses: CourseOption[];
   intakes: IntakeOption[];
+  ranks: string[];
+  units: string[];
+  filters: {
+    q: string;
+    gender: string;
+    rank: string;
+    unit: string;
+    course: string;
+    intake: string;
+    all: string;
+  };
 }) {
   const router = useRouter();
-  const [gender, setGender] = React.useState<string>(ALL);
-  const [rank, setRank] = React.useState<string>(ALL);
-  const [unit, setUnit] = React.useState<string>(ALL);
-  const [courseId, setCourseId] = React.useState<string>(ALL);
-  const [intakeId, setIntakeId] = React.useState<string>(ALL);
+  const gender = filters.gender || ALL;
+  const rank = filters.rank || ALL;
+  const unit = filters.unit || ALL;
+  const courseId = filters.course || ALL;
+  const intakeId = filters.intake || ALL;
+
+  function go(patch: Record<string, string>) {
+    const next = new URLSearchParams();
+    const merged = { ...filters, ...patch, page: "1" };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value && value !== ALL) next.set(key, value);
+    }
+    const query = next.toString();
+    router.push(query ? `/students?${query}` : "/students");
+  }
 
   const intakesForCourse = React.useMemo(
     () =>
@@ -121,76 +143,20 @@ export function StudentsTable({
     [intakes, courseId],
   );
 
-  React.useEffect(() => {
-    if (
-      intakeId !== ALL &&
-      !intakesForCourse.some((i) => String(i.intakeId) === intakeId)
-    ) {
-      setIntakeId(ALL);
-    }
-  }, [intakesForCourse, intakeId]);
-
-  const ranks = React.useMemo(
-    () => Array.from(new Set(data.map((d) => d.rank).filter(Boolean))).sort(),
-    [data],
-  );
-  const units = React.useMemo(
-    () =>
-      Array.from(
-        new Set(data.map((d) => d.unit).filter((u): u is string => !!u)),
-      ).sort(),
-    [data],
-  );
-  const genders = React.useMemo(
-    () => Array.from(new Set(data.map((d) => d.gender).filter(Boolean))).sort(),
-    [data],
-  );
-
-  const filtered = React.useMemo(
-    () =>
-      data.filter((r) => {
-        if (gender !== ALL && r.gender !== gender) return false;
-        if (rank !== ALL && r.rank !== rank) return false;
-        if (unit !== ALL && r.unit !== unit) return false;
-        if (courseId !== ALL) {
-          const cid = Number(courseId);
-          if (!r.enrollments.some((e) => e.courseId === cid)) return false;
-        }
-        if (intakeId !== ALL) {
-          const iid = Number(intakeId);
-          if (!r.enrollments.some((e) => e.intakeId === iid)) return false;
-        }
-        return true;
-      }),
-    [data, gender, rank, unit, courseId, intakeId],
-  );
-
-  const searchable = React.useMemo(
-    () =>
-      filtered.map((row) => ({
-        ...row,
-        searchText: [
-          row.fullName,
-          displayName(row.fullName, "initials-first"),
-          displayName(row.fullName, "surname-first"),
-          row.armyNumber,
-          row.armyNumber.replace(/\s+/g, ""),
-        ].join(" "),
-      })),
-    [filtered],
-  );
+  const genders = ["male", "female"];
 
   const hasFilter =
     gender !== ALL ||
     rank !== ALL ||
     unit !== ALL ||
     courseId !== ALL ||
-    intakeId !== ALL;
+    intakeId !== ALL ||
+    filters.q !== "";
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={gender} onValueChange={setGender}>
+        <Select value={gender} onValueChange={(value) => go({ gender: value })}>
           <SelectTrigger className="w-[150px]">
             <SelectValue placeholder="Gender" />
           </SelectTrigger>
@@ -204,7 +170,7 @@ export function StudentsTable({
           </SelectContent>
         </Select>
 
-        <Select value={rank} onValueChange={setRank}>
+        <Select value={rank} onValueChange={(value) => go({ rank: value })}>
           <SelectTrigger className="w-[180px]">
             <SelectValue placeholder="Rank" />
           </SelectTrigger>
@@ -218,7 +184,7 @@ export function StudentsTable({
           </SelectContent>
         </Select>
 
-        <Select value={unit} onValueChange={setUnit}>
+        <Select value={unit} onValueChange={(value) => go({ unit: value })}>
           <SelectTrigger className="w-[200px]">
             <SelectValue placeholder="Unit" />
           </SelectTrigger>
@@ -232,7 +198,7 @@ export function StudentsTable({
           </SelectContent>
         </Select>
 
-        <Select value={courseId} onValueChange={setCourseId}>
+        <Select value={courseId} onValueChange={(value) => go({ course: value, intake: ALL })}>
           <SelectTrigger className="w-[220px]">
             <SelectValue placeholder="Course" />
           </SelectTrigger>
@@ -246,7 +212,7 @@ export function StudentsTable({
           </SelectContent>
         </Select>
 
-        <Select value={intakeId} onValueChange={setIntakeId}>
+        <Select value={intakeId} onValueChange={(value) => go({ intake: value })}>
           <SelectTrigger className="w-[200px]">
             <SelectValue placeholder="Intake" />
           </SelectTrigger>
@@ -264,13 +230,7 @@ export function StudentsTable({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setGender(ALL);
-              setRank(ALL);
-              setUnit(ALL);
-              setCourseId(ALL);
-              setIntakeId(ALL);
-            }}
+            onClick={() => router.push("/students")}
           >
             <X className="mr-1 h-3 w-3" />
             Clear
@@ -278,12 +238,27 @@ export function StudentsTable({
         )}
       </div>
 
+      <form
+        className="flex max-w-lg gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          go({ q: String(form.get("q") ?? "") });
+        }}
+      >
+        <input
+          name="q"
+          defaultValue={filters.q}
+          placeholder="Search name, army number, rank, or unit (e.g. SOFA)..."
+          className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+        />
+        <Button type="submit" size="sm">Search</Button>
+      </form>
+
       <DataTable
         columns={columns}
-        data={searchable}
-        searchKey="fullName"
-        searchKeys={["searchText", "fullName", "armyNumber", "unit", "rank"]}
-        searchPlaceholder="Search name, army number, rank, or unit (e.g. SOFA)..."
+        data={data}
+        hideSearch
         getRowKey={(row) => row.armyNumber}
         onRowClick={(row) => router.push(studentPath(row.armyNumber))}
       />

@@ -30,11 +30,10 @@ export default async function ComparativeAnalyticsPage({
   const idA = raw.a ?? "";
   const idB = raw.b ?? "";
 
-  const options = await getComparisonOptions();
-  const comparison =
-    idA && idB && idA !== idB
-      ? await getComparison(mode, idA, idB)
-      : null;
+  const [options, comparison] = await Promise.all([
+    getComparisonOptions(),
+    idA && idB && idA !== idB ? getComparison(mode, idA, idB) : Promise.resolve(null),
+  ]);
 
   return (
     <div className="space-y-6">

@@ -30,6 +30,7 @@ export const config = {
   matcher: [
     "/dashboard/:path*",
     "/students/:path*",
+    "/instructors/:path*",
     "/courses/:path*",
     "/intakes/:path*",
     "/enrollments/:path*",

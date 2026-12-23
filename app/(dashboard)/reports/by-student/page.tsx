@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { db } from "@/lib/db";
 import { students, enrollments, courseIntakes, courses } from "@/lib/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,8 +33,14 @@ export default async function ByStudentReportPage({ searchParams }: PageProps) {
   }> = [];
 
   if (query && query.length >= 2) {
-    // Search students by army number or name
-    const allStudents = await db
+    const safeQuery = query.replace(/[%_]/g, "").trim();
+    const searchPattern = `%${safeQuery}%`;
+    const compact = safeQuery.replace(/\s+/g, "");
+    const longTokens = safeQuery
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((token) => token.length >= 3);
+    const candidates = await db
       .select({
         armyNumber: students.armyNumber,
         fullName: students.fullName,
@@ -42,12 +48,23 @@ export default async function ByStudentReportPage({ searchParams }: PageProps) {
         unit: students.unit,
       })
       .from(students)
-      .where(eq(students.isActive, true))
-      .orderBy(students.fullName);
+      .where(
+        and(
+          eq(students.isActive, true),
+          or(
+            ilike(students.armyNumber, searchPattern),
+            sql`replace(${students.armyNumber}, ' ', '') ilike ${`%${compact}%`}`,
+            ilike(students.fullName, searchPattern),
+            ilike(students.rank, searchPattern),
+            ...longTokens.map((token) => ilike(students.fullName, `%${token}%`)),
+          ),
+        ),
+      )
+      .orderBy(students.fullName)
+      .limit(200);
 
-    // Filter by query (case-insensitive)
     const lowerQuery = query.toLowerCase();
-    const matched = allStudents.filter(
+    const matched = candidates.filter(
       (s) =>
         nameMatchesQuery(s.fullName, query, s.armyNumber) ||
         s.rank.toLowerCase().includes(lowerQuery)

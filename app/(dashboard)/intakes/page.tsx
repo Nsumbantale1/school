@@ -27,13 +27,22 @@ export default async function IntakesPage() {
       coordinatorName: courseIntakes.coordinatorName,
       startDate: courseIntakes.startDate,
       endDate: courseIntakes.endDate,
-      enrollmentCount: sql<number>`(
-        SELECT COUNT(*) FROM enrollments
-        WHERE enrollments.intake_id = course_intakes.intake_id
-      )`.as("enrollment_count"),
+      enrollmentCount: sql<number>`count(${enrollments.enrollmentId})`.as("enrollment_count"),
     })
     .from(courseIntakes)
     .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
+    .leftJoin(enrollments, eq(enrollments.intakeId, courseIntakes.intakeId))
+    .groupBy(
+      courseIntakes.intakeId,
+      courseIntakes.intakeNumber,
+      courseIntakes.year,
+      courses.courseCode,
+      courses.courseName,
+      courseIntakes.commanderName,
+      courseIntakes.coordinatorName,
+      courseIntakes.startDate,
+      courseIntakes.endDate,
+    )
     .orderBy(desc(courseIntakes.year), desc(courseIntakes.startDate));
 
   return (

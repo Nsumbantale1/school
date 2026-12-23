@@ -53,6 +53,7 @@ export const enrollments = pgTable(
     index("idx_enroll_status").on(table.status),
     index("idx_enroll_grade").on(table.grade),
     index("idx_enroll_position").on(table.position),
+    index("idx_enroll_created").on(table.createdAt),
   ]
 );
 

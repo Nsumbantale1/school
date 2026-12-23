@@ -592,72 +592,18 @@ export async function getImportTemplateData(intakeId: number) {
 }
 
 /** Import an official SOFA workbook (one file, many student report sheets). */
-export async function importOfficialSofaWorkbook(formData: FormData) {
+export async function importOfficialSofaWorkbook(
+  formData: FormData
+): Promise<
+  | { success: false; error: string }
+  | { success: true; message: string }
+> {
   await requireAuth();
   void formData;
   return {
-    success: false as const,
+    success: false,
     error: "Results and marks are entered by the course instructor, not by admin.",
   };
-}
-
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) {
-    return { success: false as const, error: "Please choose an Excel (.xlsx) workbook." };
-  }
-
-  const name = file.name.toLowerCase();
-  if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) {
-    return { success: false as const, error: "Upload an official SOFA Excel workbook (.xlsx)." };
-  }
-
-  try {
-    const { importSofaWorkbookFromBuffer } = await import("@/lib/utils/sofa-import");
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const rawIntake = parseInt(String(formData.get("intakeId") || ""), 10);
-    const targetIntakeId =
-      Number.isFinite(rawIntake) && rawIntake > 0 ? rawIntake : undefined;
-    if (targetIntakeId) {
-      const access = await assertCanImportIntake(targetIntakeId);
-      if (!access.ok) {
-        return { success: false as const, error: access.error };
-      }
-    }
-
-    const summary = await importSofaWorkbookFromBuffer(buffer, file.name, user.userId, {
-      protectRecordedMarks: true,
-      targetIntakeId,
-    });
-
-    await auditCreate(user, "results", `sofa-import-${summary.intakeId}`, {
-      filename: summary.filename,
-      courseCode: summary.courseCode,
-      intakeNumber: summary.intakeNumber,
-      students: summary.students,
-      results: summary.results,
-    });
-
-    revalidatePath("/results");
-    revalidatePath("/students");
-    revalidatePath("/enrollments");
-    revalidatePath("/courses");
-    revalidatePath("/intakes");
-    revalidatePath(`/intakes/${summary.intakeId}`);
-    revalidatePath(`/courses/${summary.courseId}`);
-
-    return {
-      success: true as const,
-      ...summary,
-      message: targetIntakeId
-        ? `Imported into this intake: ${summary.students} students, ${summary.results} marks.`
-        : `Imported ${summary.courseCode} intake ${summary.intakeNumber}: ${summary.students} students, ${summary.results} results.`,
-    };
-  } catch (error) {
-    return {
-      success: false as const,
-      error: (error as Error).message || "Failed to import workbook.",
-    };
-  }
 }
 
 /** One submit on an intake page: official course Excel, or a marks sheet, into that intake. */

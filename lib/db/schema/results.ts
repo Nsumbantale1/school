@@ -45,6 +45,7 @@ export const results = pgTable(
     index("idx_result_subject").on(table.subjectName),
     index("idx_result_grade").on(table.grade),
     index("idx_result_entered_by").on(table.enteredBy),
+    index("idx_result_created").on(table.createdAt),
   ]
 );
 

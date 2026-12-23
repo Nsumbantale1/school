@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Barlow_Condensed } from "next/font/google";
 import { db } from "@/lib/db";
-import { courses } from "@/lib/db/schema";
+import { courses, courseIntakes } from "@/lib/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -30,13 +30,18 @@ export default async function CoursesPage() {
       courseName: courses.courseName,
       durationWeeks: courses.durationWeeks,
       passingMark: courses.passingMark,
-      intakeCount: sql<number>`(
-        SELECT COUNT(*) FROM course_intakes
-        WHERE course_intakes.course_id = courses.course_id
-      )`.as("intake_count"),
+      intakeCount: sql<number>`count(${courseIntakes.intakeId})`.as("intake_count"),
     })
     .from(courses)
+    .leftJoin(courseIntakes, eq(courseIntakes.courseId, courses.courseId))
     .where(eq(courses.isActive, true))
+    .groupBy(
+      courses.courseId,
+      courses.courseCode,
+      courses.courseName,
+      courses.durationWeeks,
+      courses.passingMark,
+    )
     .orderBy(courses.courseCode);
 
   const folders = data.map((row) => ({

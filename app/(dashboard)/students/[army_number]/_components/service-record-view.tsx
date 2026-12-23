@@ -28,6 +28,8 @@ import {
 import type { StudentServiceRecord } from "@/lib/utils/student-service-record";
 import { displayName, nameOrderForCourses } from "@/lib/utils/display-name";
 import { formatDateOnly } from "@/lib/utils/format-date";
+import { courseMarkSummary, readableSubjectMarks } from "@/lib/utils/service-record-marks";
+import { DownloadCourseRecordButton } from "./download-ssr-button";
 
 function formatDate(date: Date | string | null) {
   if (!date) return "—";
@@ -364,6 +366,7 @@ export function ServiceRecordView({ record }: { record: StudentServiceRecord }) 
           e.averageMarks,
           e.passingMark
         ).eligible;
+        const marks = courseMarkSummary(e.subjects);
 
         return (
         <Card
@@ -381,6 +384,8 @@ export function ServiceRecordView({ record }: { record: StudentServiceRecord }) 
               {e.rankAtEnrollment}
               {e.unitAtEnrollment ? ` · ${e.unitAtEnrollment}` : ""}
               {e.commanderName ? ` · Cmdr: ${e.commanderName}` : ""}
+              {marks.courseGrade ? ` · Grade: ${marks.courseGrade}` : ""}
+              {marks.courseRemarks ? ` · Remarks: ${marks.courseRemarks}` : ""}
             </p>
             {(e.status === "incomplete" || e.status === "indiscipline") &&
               e.ceasedAt && (
@@ -389,13 +394,16 @@ export function ServiceRecordView({ record }: { record: StudentServiceRecord }) 
                 </p>
               )}
               </div>
-              {certEligible && (
-                <DownloadCertificateButton
-                  enrollmentId={e.enrollmentId}
-                  variant="outline"
-                  size="sm"
-                />
-              )}
+              <div className="flex flex-wrap gap-2 print:hidden">
+                <DownloadCourseRecordButton record={record} enrollmentId={e.enrollmentId} />
+                {certEligible && (
+                  <DownloadCertificateButton
+                    enrollmentId={e.enrollmentId}
+                    variant="outline"
+                    size="sm"
+                  />
+                )}
+              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -404,32 +412,41 @@ export function ServiceRecordView({ record }: { record: StudentServiceRecord }) 
                 No subject marks recorded.
               </p>
             ) : (
+              <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Subject</TableHead>
-                    <TableHead>Marks</TableHead>
-                    <TableHead>%</TableHead>
+                    <TableHead className="min-w-[16rem] whitespace-normal">Subject</TableHead>
+                    <TableHead className="text-right">Theory</TableHead>
+                    <TableHead className="text-right">Practical</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Weight</TableHead>
                     <TableHead>Grade</TableHead>
+                    <TableHead className="min-w-[8rem] whitespace-normal">Remarks</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {e.subjects.map((s, i) => (
+                  {e.subjects.map((s, i) => {
+                    const row = readableSubjectMarks(s);
+                    return (
                     <TableRow key={i}>
-                      <TableCell className="font-medium">
-                        {s.subjectName}
+                      <TableCell className="min-w-[16rem] whitespace-normal font-medium">
+                        {row.subjectName}
                       </TableCell>
-                      <TableCell>
-                        {s.marksObtained}/{s.maxMarks}
-                      </TableCell>
-                      <TableCell>{s.percentage.toFixed(1)}%</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.theory}</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.practical}</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.total}</TableCell>
+                      <TableCell className="text-right tabular-nums">{row.weight}</TableCell>
                       <TableCell>
                         <GradeBadge grade={s.grade} />
                       </TableCell>
+                      <TableCell className="whitespace-normal">{row.remarks}</TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
+              </div>
             )}
             <p className="text-xs text-muted-foreground mt-3 print:hidden">
               <Link

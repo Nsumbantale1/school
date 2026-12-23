@@ -1,6 +1,7 @@
 import type { StudentServiceRecord } from "./student-service-record";
 import { displayName, nameOrderForCourses } from "./display-name";
 import { formatDateOnly } from "./format-date";
+import { courseMarkSummary, readableSubjectMarks } from "./service-record-marks";
 
 function formatDate(value: Date | string | null | undefined): string {
   if (!value) return "—";
@@ -56,7 +57,7 @@ export async function downloadServiceRecordPdf(
     import("jspdf-autotable"),
   ]);
 
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
   const logoDataUrl = await loadLogoDataUrl();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
@@ -273,28 +274,48 @@ export async function downloadServiceRecordPdf(
 
     addPageIfNeeded(20);
     sectionTitle(`SUBJECT MARKS — ${enrollment.courseCode}`);
+    const marks = courseMarkSummary(enrollment.subjects);
+    const courseBits = [
+      enrollment.courseName,
+      `${enrollment.intakeNumber} (${enrollment.year})`,
+      `Rank: ${enrollment.rankAtEnrollment}`,
+      marks.courseGrade ? `Grade: ${marks.courseGrade}` : null,
+      marks.courseRemarks ? `Remarks: ${marks.courseRemarks}` : null,
+    ].filter(Boolean);
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
-    doc.text(
-      `${enrollment.courseName} · ${enrollment.intakeNumber} (${enrollment.year}) · Rank: ${enrollment.rankAtEnrollment}`,
-      margin,
-      y
-    );
-    y += 4;
+    const courseLines = doc.splitTextToSize(courseBits.join(" · "), pageWidth - margin * 2);
+    doc.text(courseLines, margin, y);
+    y += courseLines.length * 4;
 
     autoTable(doc, {
       startY: y,
       margin: { left: margin, right: margin },
-      head: [["Subject", "Marks", "%", "Grade", "Remarks"]],
-      body: enrollment.subjects.map((s) => [
-        s.subjectName,
-        `${s.marksObtained}/${s.maxMarks}`,
-        `${s.percentage.toFixed(1)}%`,
-        s.grade ?? "—",
-        s.remarks ?? "—",
-      ]),
-      styles: { fontSize: 8, cellPadding: 2 },
+      head: [["Subject", "Theory", "Practical", "Total", "Weight", "Grade", "Remarks"]],
+      body: enrollment.subjects.map((subject) => {
+        const row = readableSubjectMarks(subject);
+        return [
+          row.subjectName,
+          row.theory,
+          row.practical,
+          row.total,
+          row.weight,
+          row.grade,
+          row.remarks,
+        ];
+      }),
+      tableWidth: pageWidth - margin * 2,
+      styles: { fontSize: 8, cellPadding: 1.6, overflow: "linebreak", valign: "middle" },
       headStyles: { fillColor: GREEN, textColor: 255, fontStyle: "bold" },
+      columnStyles: {
+        0: { cellWidth: 96 },
+        1: { cellWidth: 24, halign: "right" },
+        2: { cellWidth: 28, halign: "right" },
+        3: { cellWidth: 22, halign: "right" },
+        4: { cellWidth: 22, halign: "right" },
+        5: { cellWidth: 18, halign: "center" },
+        6: { cellWidth: 59 },
+      },
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable
       .finalY + 6;
@@ -353,5 +374,8 @@ export async function downloadServiceRecordPdf(
 
   const safeArmy = record.student.armyNumber.replace(/\s+/g, "-");
   const dateStr = new Date(record.generatedAt).toISOString().slice(0, 10);
-  doc.save(`STR-${safeArmy}-${dateStr}.pdf`);
+  const coursePart = record.enrollments
+    .map((enrollment) => enrollment.courseCode.replace(/\s+/g, "-"))
+    .join("-");
+  doc.save(`STR-${safeArmy}${coursePart ? `-${coursePart}` : ""}-${dateStr}.pdf`);
 }

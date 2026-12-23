@@ -31,6 +31,7 @@ export const appNotifications = pgTable(
   (table) => [
     index("idx_app_notifications_user").on(table.userId),
     index("idx_app_notifications_unread").on(table.userId, table.isRead),
+    index("idx_app_notifications_kind").on(table.userId, table.isRead, table.kind),
   ]
 );
 

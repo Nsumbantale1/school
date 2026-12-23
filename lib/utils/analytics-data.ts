@@ -207,16 +207,148 @@ export async function getAnalyticsDashboard(
     ...(baseConditions.length ? baseConditions : [])
   );
 
-  const gradeDistribution = await db
-    .select({
-      grade: enrollments.grade,
-      count: sql<number>`count(*)`,
-    })
-    .from(enrollments)
-    .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
-    .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
-    .where(gradeWhere)
-    .groupBy(enrollments.grade);
+  const fiveYearsAgo = currentYear - 4;
+  const monthlyYear = filters.year ?? filterYear;
+  const yearStart = new Date(monthlyYear, 0, 1);
+  const yearEnd = new Date(monthlyYear + 1, 0, 1);
+  const trendConditions = enrollmentJoinConditions({ courseId: filters.courseId });
+
+  const [
+    gradeDistribution,
+    statusRows,
+    trendRows,
+    coursePerformanceRaw,
+    intakePerformanceRaw,
+    subjectAnalysisRaw,
+    monthlyRows,
+  ] = await Promise.all([
+    db
+      .select({
+        grade: enrollments.grade,
+        count: sql<number>`count(*)`,
+      })
+      .from(enrollments)
+      .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
+      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
+      .where(gradeWhere)
+      .groupBy(enrollments.grade),
+    db
+      .select({
+        status: enrollments.status,
+        count: sql<number>`count(*)`,
+      })
+      .from(enrollments)
+      .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
+      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
+      .where(baseConditions.length ? and(...baseConditions) : undefined)
+      .groupBy(enrollments.status),
+    db
+      .select({
+        year: courseIntakes.year,
+        total: sql<number>`count(*)`,
+        completed: sql<number>`sum(case when ${enrollments.status} = 'completed' then 1 else 0 end)`,
+        passedCompleted: sql<number>`sum(case when ${enrollments.status} = 'completed' and ${enrollments.grade} is not null and ${enrollments.grade} != 'F' then 1 else 0 end)`,
+        graded: sql<number>`sum(case when ${enrollments.status} = 'completed' and ${enrollments.grade} is not null then 1 else 0 end)`,
+        failed: sql<number>`sum(case when ${enrollments.status} = 'failed' or ${enrollments.grade} = 'F' then 1 else 0 end)`,
+      })
+      .from(enrollments)
+      .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
+      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
+      .where(
+        and(
+          sql`${courseIntakes.year} >= ${fiveYearsAgo}`,
+          sql`${courseIntakes.year} <= ${currentYear}`,
+          ...(trendConditions.length ? trendConditions : []),
+        ),
+      )
+      .groupBy(courseIntakes.year),
+    db
+      .select({
+        courseId: courses.courseId,
+        courseCode: courses.courseCode,
+        courseName: courses.courseName,
+        total: sql<number>`count(*)`,
+        passed: sql<number>`sum(case when ${enrollments.grade} != 'F' and ${enrollments.grade} is not null then 1 else 0 end)`,
+        failed: sql<number>`sum(case when ${enrollments.grade} = 'F' then 1 else 0 end)`,
+        avgScore: sql<number>`avg(cast(${enrollments.averageMarks} as numeric))`,
+      })
+      .from(courses)
+      .innerJoin(courseIntakes, eq(courses.courseId, courseIntakes.courseId))
+      .innerJoin(enrollments, eq(courseIntakes.intakeId, enrollments.intakeId))
+      .where(
+        and(
+          eq(enrollments.status, "completed"),
+          ...(baseConditions.length ? baseConditions : []),
+        ),
+      )
+      .groupBy(courses.courseId, courses.courseCode, courses.courseName)
+      .orderBy(desc(sql`count(*)`)),
+    db
+      .select({
+        intakeId: courseIntakes.intakeId,
+        intakeNumber: courseIntakes.intakeNumber,
+        year: courseIntakes.year,
+        courseCode: courses.courseCode,
+        courseName: courses.courseName,
+        total: sql<number>`count(*)`,
+        completed: sql<number>`sum(case when ${enrollments.status} = 'completed' then 1 else 0 end)`,
+        passed: sql<number>`sum(case when ${enrollments.grade} != 'F' and ${enrollments.grade} is not null then 1 else 0 end)`,
+        avgScore: sql<number>`avg(cast(${enrollments.averageMarks} as numeric))`,
+      })
+      .from(courseIntakes)
+      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
+      .innerJoin(enrollments, eq(courseIntakes.intakeId, enrollments.intakeId))
+      .where(baseConditions.length ? and(...baseConditions) : undefined)
+      .groupBy(
+        courseIntakes.intakeId,
+        courseIntakes.intakeNumber,
+        courseIntakes.year,
+        courses.courseCode,
+        courses.courseName,
+      )
+      .orderBy(desc(courseIntakes.year), courseIntakes.intakeNumber)
+      .limit(20),
+    db
+      .select({
+        subjectName: results.subjectName,
+        attempts: sql<number>`count(*)`,
+        avgPct: sql<number>`avg(cast(${results.marksObtained} as numeric) / nullif(cast(${results.maxMarks} as numeric), 0) * 100)`,
+        passed: sql<number>`sum(case when cast(${results.marksObtained} as numeric) / nullif(cast(${results.maxMarks} as numeric), 0) * 100 >= 55 then 1 else 0 end)`,
+      })
+      .from(results)
+      .innerJoin(enrollments, eq(results.enrollmentId, enrollments.enrollmentId))
+      .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
+      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
+      .where(baseConditions.length ? and(...baseConditions) : undefined)
+      .groupBy(results.subjectName)
+      .orderBy(sql`avg(cast(${results.marksObtained} as numeric) / nullif(cast(${results.maxMarks} as numeric), 0) * 100)`)
+      .limit(15),
+    db
+      .select({
+        m0: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 0, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 1, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m1: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 1, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 2, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m2: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 2, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 3, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m3: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 3, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 4, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m4: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 4, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 5, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m5: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 5, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 6, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m6: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 6, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 7, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m7: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 7, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 8, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m8: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 8, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 9, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m9: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 9, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 10, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m10: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 10, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 11, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+        m11: sql<number>`sum(case when ${enrollments.createdAt} >= ${new Date(monthlyYear, 11, 1).toISOString()} and ${enrollments.createdAt} <= ${new Date(monthlyYear, 12, 0, 23, 59, 59).toISOString()} then 1 else 0 end)`,
+      })
+      .from(enrollments)
+      .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
+      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
+      .where(
+        and(
+          ...enrollmentJoinConditions({ ...filters, year: monthlyYear }),
+          sql`${enrollments.createdAt} >= ${yearStart.toISOString()}`,
+          sql`${enrollments.createdAt} < ${yearEnd.toISOString()}`,
+        ),
+      ),
+  ]);
 
   const totalGraded = gradeDistribution.reduce((s, g) => s + Number(g.count), 0);
   const gradeChartData: GradeRow[] = GRADES.map((grade) => {
@@ -229,17 +361,6 @@ export async function getAnalyticsDashboard(
     };
   });
 
-  const statusRows = await db
-    .select({
-      status: enrollments.status,
-      count: sql<number>`count(*)`,
-    })
-    .from(enrollments)
-    .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
-    .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
-    .where(baseConditions.length ? and(...baseConditions) : undefined)
-    .groupBy(enrollments.status);
-
   const statusTotal = statusRows.reduce((s, r) => s + Number(r.count), 0);
   const statusBreakdown: StatusRow[] = statusRows
     .map((r) => ({
@@ -249,42 +370,20 @@ export async function getAnalyticsDashboard(
     }))
     .sort((a, b) => b.count - a.count);
 
-  const fiveYearsAgo = currentYear - 4;
+  const trendByYear = new Map(trendRows.map((row) => [Number(row.year), row]));
   const enrollmentTrend: TrendRow[] = [];
-
   for (let year = fiveYearsAgo; year <= currentYear; year++) {
-    const yearFilter = enrollmentJoinConditions({ ...filters, year });
-    const stats = await enrollmentStats(yearFilter);
+    const row = trendByYear.get(year);
+    const graded = Number(row?.graded ?? 0);
+    const passedCompleted = Number(row?.passedCompleted ?? 0);
     enrollmentTrend.push({
       year,
-      enrollments: stats.total,
-      completions: stats.completed,
-      passRate: stats.passRate,
-      failed: stats.failed,
+      enrollments: Number(row?.total ?? 0),
+      completions: Number(row?.completed ?? 0),
+      passRate: graded > 0 ? Math.round((passedCompleted / graded) * 100) : 0,
+      failed: Number(row?.failed ?? 0),
     });
   }
-
-  const courseWhere = and(
-    eq(enrollments.status, "completed"),
-    ...(baseConditions.length ? baseConditions : [])
-  );
-
-  const coursePerformanceRaw = await db
-    .select({
-      courseId: courses.courseId,
-      courseCode: courses.courseCode,
-      courseName: courses.courseName,
-      total: sql<number>`count(*)`,
-      passed: sql<number>`sum(case when ${enrollments.grade} != 'F' and ${enrollments.grade} is not null then 1 else 0 end)`,
-      failed: sql<number>`sum(case when ${enrollments.grade} = 'F' then 1 else 0 end)`,
-      avgScore: sql<number>`avg(cast(${enrollments.averageMarks} as numeric))`,
-    })
-    .from(courses)
-    .innerJoin(courseIntakes, eq(courses.courseId, courseIntakes.courseId))
-    .innerJoin(enrollments, eq(courseIntakes.intakeId, enrollments.intakeId))
-    .where(courseWhere)
-    .groupBy(courses.courseId, courses.courseCode, courses.courseName)
-    .orderBy(desc(sql`count(*)`));
 
   const coursePerformance: CoursePerformanceRow[] = coursePerformanceRaw.map((c) => {
     const total = Number(c.total);
@@ -302,32 +401,6 @@ export async function getAnalyticsDashboard(
     };
   });
 
-  const intakePerformanceRaw = await db
-    .select({
-      intakeId: courseIntakes.intakeId,
-      intakeNumber: courseIntakes.intakeNumber,
-      year: courseIntakes.year,
-      courseCode: courses.courseCode,
-      courseName: courses.courseName,
-      total: sql<number>`count(*)`,
-      completed: sql<number>`sum(case when ${enrollments.status} = 'completed' then 1 else 0 end)`,
-      passed: sql<number>`sum(case when ${enrollments.grade} != 'F' and ${enrollments.grade} is not null then 1 else 0 end)`,
-      avgScore: sql<number>`avg(cast(${enrollments.averageMarks} as numeric))`,
-    })
-    .from(courseIntakes)
-    .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
-    .innerJoin(enrollments, eq(courseIntakes.intakeId, enrollments.intakeId))
-    .where(baseConditions.length ? and(...baseConditions) : undefined)
-    .groupBy(
-      courseIntakes.intakeId,
-      courseIntakes.intakeNumber,
-      courseIntakes.year,
-      courses.courseCode,
-      courses.courseName
-    )
-    .orderBy(desc(courseIntakes.year), courseIntakes.intakeNumber)
-    .limit(20);
-
   const intakePerformance: IntakePerformanceRow[] = intakePerformanceRaw.map((i) => {
     const completed = Number(i.completed);
     const passed = Number(i.passed);
@@ -344,24 +417,6 @@ export async function getAnalyticsDashboard(
     };
   });
 
-  const subjectWhere = baseConditions.length ? and(...baseConditions) : undefined;
-
-  const subjectAnalysisRaw = await db
-    .select({
-      subjectName: results.subjectName,
-      attempts: sql<number>`count(*)`,
-      avgPct: sql<number>`avg(cast(${results.marksObtained} as numeric) / nullif(cast(${results.maxMarks} as numeric), 0) * 100)`,
-      passed: sql<number>`sum(case when cast(${results.marksObtained} as numeric) / nullif(cast(${results.maxMarks} as numeric), 0) * 100 >= 55 then 1 else 0 end)`,
-    })
-    .from(results)
-    .innerJoin(enrollments, eq(results.enrollmentId, enrollments.enrollmentId))
-    .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
-    .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
-    .where(subjectWhere)
-    .groupBy(results.subjectName)
-    .orderBy(sql`avg(cast(${results.marksObtained} as numeric) / nullif(cast(${results.maxMarks} as numeric), 0) * 100)`)
-    .limit(15);
-
   const subjectAnalysis: SubjectAnalysisRow[] = subjectAnalysisRaw.map((s) => {
     const attempts = Number(s.attempts);
     const passed = Number(s.passed);
@@ -373,34 +428,27 @@ export async function getAnalyticsDashboard(
     };
   });
 
-  const monthlyEnrollments: MonthlyRow[] = [];
-  const monthlyYear = filters.year ?? filterYear;
-
-  for (let m = 0; m < 12; m++) {
-    const monthStart = new Date(monthlyYear, m, 1);
-    const monthEnd = new Date(monthlyYear, m + 1, 0, 23, 59, 59);
-
-    const monthConditions = [
-      ...enrollmentJoinConditions({ ...filters, year: monthlyYear }),
-      sql`${enrollments.createdAt} >= ${monthStart.toISOString()}`,
-      sql`${enrollments.createdAt} <= ${monthEnd.toISOString()}`,
-    ];
-    if (filters.courseId) {
-      // year already in conditions via enrollmentJoinConditions
-    }
-
-    const [row] = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(enrollments)
-      .innerJoin(courseIntakes, eq(enrollments.intakeId, courseIntakes.intakeId))
-      .innerJoin(courses, eq(courseIntakes.courseId, courses.courseId))
-      .where(and(...monthConditions));
-
-    monthlyEnrollments.push({
-      month: MONTHS[m],
-      enrollments: Number(row?.count ?? 0),
-    });
-  }
+  const monthlyCounts = monthlyRows[0];
+  const monthlyValues = monthlyCounts
+    ? [
+        monthlyCounts.m0,
+        monthlyCounts.m1,
+        monthlyCounts.m2,
+        monthlyCounts.m3,
+        monthlyCounts.m4,
+        monthlyCounts.m5,
+        monthlyCounts.m6,
+        monthlyCounts.m7,
+        monthlyCounts.m8,
+        monthlyCounts.m9,
+        monthlyCounts.m10,
+        monthlyCounts.m11,
+      ]
+    : [];
+  const monthlyEnrollments: MonthlyRow[] = MONTHS.map((month, index) => ({
+    month,
+    enrollments: Number(monthlyValues[index] ?? 0),
+  }));
 
   return {
     filters: {

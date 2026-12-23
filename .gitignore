@@ -41,6 +41,9 @@ SOFA-BACKUPS/
 # uploaded student portraits
 /public/student-photos/
 
+# uploaded instructor portraits
+/public/instructor-photos/
+
 # private uploaded files (not web-served)
 /storage/
 

@@ -41,6 +41,7 @@ export const documents = pgTable(
     index("idx_doc_enrollment").on(table.enrollmentId),
     index("idx_doc_uploaded_by").on(table.uploadedBy),
     index("idx_doc_file_type").on(table.fileType),
+    index("idx_doc_student_description").on(table.studentArmyNumber, table.description),
   ]
 );
 

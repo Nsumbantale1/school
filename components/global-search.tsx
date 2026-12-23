@@ -15,11 +15,12 @@ import {
   Calendar,
   Loader2,
   ArrowRight,
+  GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SearchResult {
-  type: "student" | "course" | "intake";
+  type: "student" | "course" | "intake" | "instructor" | "personnel";
   id: string;
   title: string;
   subtitle?: string;
@@ -130,7 +131,10 @@ export function GlobalSearch() {
   const getIcon = (type: SearchResult["type"]) => {
     switch (type) {
       case "student":
+      case "personnel":
         return <User className="h-4 w-4" />;
+      case "instructor":
+        return <GraduationCap className="h-4 w-4" />;
       case "course":
         return <BookOpen className="h-4 w-4" />;
       case "intake":
@@ -163,7 +167,7 @@ export function GlobalSearch() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Search by name or army number..."
+              placeholder="Search students, instructors, others, or army number..."
               className="border-0 focus-visible:ring-0 px-3"
             />
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -207,7 +211,7 @@ export function GlobalSearch() {
 
             {!query && (
               <div className="p-6 text-center text-muted-foreground">
-                <p>Type a student name or army number</p>
+                <p>Type a name or army number</p>
               </div>
             )}
           </div>

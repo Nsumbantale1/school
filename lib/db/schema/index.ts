@@ -1,6 +1,7 @@
 export * from "./enums";
 export * from "./users";
 export * from "./students";
+export * from "./instructor-management";
 export * from "./courses";
 export * from "./course-subjects";
 export * from "./course-intakes";

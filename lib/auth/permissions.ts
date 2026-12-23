@@ -15,6 +15,49 @@ export function canManageStudents(role: UserRole): boolean {
   return role === "admin";
 }
 
+/** Instructor records: admin maintains them. Other signed-in roles can read. */
+export function canManageInstructors(role: UserRole): boolean {
+  return role === "admin";
+}
+
+/**
+ * SIMDS roles mapped onto the existing login roles.
+ * Commandant is Head of School: view dashboard, profiles, reports, statistics.
+ * Chief Instructor: registry, qualifications, authorized edits, categories, reports.
+ * Admin covers Administration / Personnel Admin and IT Officer / System Administrator.
+ */
+export function canRegisterInstructors(role: UserRole): boolean {
+  return role === "admin";
+}
+
+export function canEditInstructorRecords(role: UserRole): boolean {
+  return role === "admin" || role === "chief_instructor";
+}
+
+export function canChangeInstructorStatus(role: UserRole): boolean {
+  return role === "admin";
+}
+
+export function canManageInstructorAppointments(role: UserRole): boolean {
+  return role === "admin";
+}
+
+export function canImportInstructors(role: UserRole): boolean {
+  return role === "admin";
+}
+
+export function canManageInstructorCategories(role: UserRole): boolean {
+  return role === "admin" || role === "chief_instructor";
+}
+
+export function canManageInstructorQualifications(role: UserRole): boolean {
+  return role === "admin" || role === "chief_instructor";
+}
+
+export function canViewInstructorAudit(role: UserRole): boolean {
+  return role === "admin";
+}
+
 /** Courses: admin only */
 export function canManageCourses(role: UserRole): boolean {
   return role === "admin";
